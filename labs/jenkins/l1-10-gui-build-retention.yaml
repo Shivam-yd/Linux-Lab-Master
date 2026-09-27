@@ -16,6 +16,7 @@ order: 500
 objectives:
   - "Understand why build history needs a retention policy"
   - "Create a freestyle project through the Jenkins GUI"
+  - "Add the exact Execute Shell command used to verify the job runs"
   - "Configure Discard old builds with a maximum of five builds"
   - "Run the job successfully after saving the retention policy"
 
@@ -32,6 +33,8 @@ instructions: |
 
   **What You'll Deliver**
   - A freestyle job named exactly `retention-demo`
+  - An **Execute shell** build step containing exactly:
+    `echo "Retention policy check passed"`
   - **Discard old builds** enabled with **Max # of builds to keep** set to
     exactly `5`
   - At least one successful build of `retention-demo`
@@ -55,11 +58,15 @@ instructions: |
   5. Under **Build Steps**, choose **Add build step** → **Execute shell**.
   6. Enter exactly: `echo "Retention policy check passed"`
   7. Click **Save**, then click **Build Now**.
-  8. Wait for the build ball to turn blue, then click **Verify Objectives**.
+   8. Wait for the build ball to turn blue. Open the build number, click
+      **Console Output**, and confirm it contains `Retention policy check passed`.
+   9. Click **Verify Objectives**.
 
 tasks:
   - id: "create-job"
     description: "Create a freestyle project named exactly 'retention-demo'"
+  - id: "add-build-step"
+    description: "Add an Execute shell build step containing exactly: echo \"Retention policy check passed\""
   - id: "configure-retention"
     description: "Enable Discard old builds with Max # of builds to keep set to exactly 5"
   - id: "run-build"
@@ -101,13 +108,25 @@ verifyScript: |
     echo "CHECK:configure-retention:FAIL:Enable Discard old builds and set Max # of builds to keep to exactly 5"
   fi
 
+  # CHECK: add-build-step
+  if [ -f "$CONFIG" ] && \
+     (grep -q 'echo &quot;Retention policy check passed&quot;' "$CONFIG" 2>/dev/null || \
+      grep -q 'echo "Retention policy check passed"' "$CONFIG" 2>/dev/null); then
+    echo "CHECK:add-build-step:PASS:Execute shell step contains the required retention message"
+  else
+    echo 'CHECK:add-build-step:FAIL:Add an Execute shell build step with exactly: echo "Retention policy check passed"'
+  fi
+
   # CHECK: run-build
   if find /var/jenkins_home/jobs/retention-demo/builds -name "build.xml" 2>/dev/null \
        | xargs grep -l "<result>SUCCESS</result>" 2>/dev/null \
+       | grep -q . && \
+     find /var/jenkins_home/jobs/retention-demo/builds -name "log" -type f 2>/dev/null \
+       | xargs grep -lF "Retention policy check passed" 2>/dev/null \
        | grep -q .; then
-    echo "CHECK:run-build:PASS:Successful retention-demo build found"
+    echo "CHECK:run-build:PASS:Successful build with the required Console Output found"
   else
-    echo "CHECK:run-build:FAIL:No successful build yet — click Build Now and wait for the blue ball"
+    echo "CHECK:run-build:FAIL:Run Build Now, wait for the blue ball, and confirm Console Output contains: Retention policy check passed"
   fi
 
 hints:

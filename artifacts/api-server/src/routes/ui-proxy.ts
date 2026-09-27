@@ -344,7 +344,18 @@ router.use("/labs/:labId/ui", requireAuth, async (req, res): Promise<void> => {
       } else if (req.body && typeof req.body === "object") {
         // Keep Jenkins' form-based dynamic widgets working even when a body
         // parser did not expose the original bytes.
-        const form = querystring.stringify(req.body as Record<string, unknown>);
+        const form = querystring.stringify(
+          req.body as Record<
+            string,
+            | string
+            | number
+            | bigint
+            | boolean
+            | readonly (string | number | bigint | boolean)[]
+            | null
+            | undefined
+          >,
+        );
         proxyReq.setHeader("content-length", Buffer.byteLength(form));
         proxyReq.write(form);
       }

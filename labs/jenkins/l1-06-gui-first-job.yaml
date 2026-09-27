@@ -30,7 +30,7 @@ instructions: |
   **What You'll Deliver**
   - A freestyle job named exactly `hello-world` visible on the Jenkins dashboard
   - An Execute Shell build step containing exactly: `echo "Hello from Jenkins!"`
-  - At least one successful build of the `hello-world` job (blue ball in Build History)
+  - At least one successful build whose Console Output contains `Hello from Jenkins!`
 
   > ⏳ **Jenkins takes 60–90 seconds to boot.** Click the **UI** tab — if it shows a spinner, wait for it to load automatically. Do not reset the sandbox; just wait.
 
@@ -49,7 +49,9 @@ instructions: |
   7. Click **"Save"**.
   8. On the job page click **"Build Now"** in the left sidebar.
   9. Watch the **Build History** panel — wait for the ball to turn **blue** (success).
-  10. Click **"Verify Objectives"** below to confirm all three checks pass.
+  10. Open the build number, click **Console Output**, and confirm it contains
+      `Hello from Jenkins!`.
+  11. Click **"Verify Objectives"** below to confirm all three checks pass.
 
 tasks:
   - id: "create-job"
@@ -98,13 +100,16 @@ verifyScript: |
     echo 'CHECK:add-build-step:FAIL:Add an Execute shell build step with exactly: echo "Hello from Jenkins!" (copy-paste to avoid typos)'
   fi
 
-  # CHECK: run-build — look for any build.xml containing a SUCCESS result
+  # CHECK: run-build
   if find /var/jenkins_home/jobs/hello-world/builds -name "build.xml" 2>/dev/null \
        | xargs grep -l "<result>SUCCESS</result>" 2>/dev/null \
+       | grep -q . && \
+     find /var/jenkins_home/jobs/hello-world/builds -name "log" -type f 2>/dev/null \
+       | xargs grep -lF "Hello from Jenkins!" 2>/dev/null \
        | grep -q .; then
-    echo "CHECK:run-build:PASS:Successful build found"
+    echo "CHECK:run-build:PASS:Successful build with the required Console Output found"
   else
-    echo "CHECK:run-build:FAIL:No successful builds yet — click 'Build Now' and wait for the blue ball before verifying"
+    echo "CHECK:run-build:FAIL:Run Build Now, wait for the blue ball, and confirm Console Output contains: Hello from Jenkins!"
   fi
 
 hints:

@@ -32,7 +32,7 @@ instructions: |
   - A freestyle job named exactly `greet-job` on the Jenkins dashboard
   - A String parameter named exactly `GREETING` with default value `Hello World`
   - An Execute Shell build step containing exactly: `echo "$GREETING"`
-  - At least one successful build of `greet-job`
+  - At least one successful build whose Console Output contains `Hello World`
 
   > ⏳ **Jenkins takes 60–90 seconds to boot.** The UI tab loads automatically once it is ready — just wait.
 
@@ -52,7 +52,10 @@ instructions: |
   8. Click **"Save"**.
   9. Click **"Build with Parameters"** in the left sidebar (it replaces "Build Now" once a parameter exists).
   10. Leave the `GREETING` field as `Hello World` and click **"Build"**.
-  11. Watch Build History — wait for the blue ball, then click **"Verify Objectives"**.
+   11. Watch Build History — wait for the blue ball.
+   12. Open the build number, click **Console Output**, and confirm it contains
+       `Hello World`.
+   13. Click **"Verify Objectives"**.
 
 tasks:
   - id: "create-job"
@@ -94,13 +97,14 @@ verifyScript: |
   fi
 
   # CHECK: add-param
-  if [ -f "$CONFIG" ] && \
-     grep -q '<hudson.model.StringParameterDefinition>' "$CONFIG" 2>/dev/null && \
-     grep -q '<name>GREETING</name>' "$CONFIG" 2>/dev/null && \
-     grep -q '<defaultValue>Hello World</defaultValue>' "$CONFIG" 2>/dev/null; then
-    echo "CHECK:add-param:PASS:GREETING String parameter with default Hello World found"
+  if [ -f "$CONFIG" ] && grep -q '<name>GREETING</name>' "$CONFIG" 2>/dev/null; then
+    if grep -qF '<defaultValue>Hello World</defaultValue>' "$CONFIG" 2>/dev/null; then
+      echo "CHECK:add-param:PASS:GREETING String parameter has default value Hello World"
+    else
+      echo "CHECK:add-param:FAIL:GREETING exists, but its default value must be exactly Hello World"
+    fi
   else
-    echo "CHECK:add-param:FAIL:Add a String Parameter named GREETING with default value Hello World"
+    echo "CHECK:add-param:FAIL:Add a String parameter named GREETING with default value Hello World"
   fi
 
   # CHECK: add-build-step
@@ -115,10 +119,13 @@ verifyScript: |
   # CHECK: run-build
   if find /var/jenkins_home/jobs/greet-job/builds -name "build.xml" 2>/dev/null \
        | xargs grep -l "<result>SUCCESS</result>" 2>/dev/null \
+       | grep -q . && \
+     find /var/jenkins_home/jobs/greet-job/builds -name "log" -type f 2>/dev/null \
+       | xargs grep -lF "Hello World" 2>/dev/null \
        | grep -q .; then
-    echo "CHECK:run-build:PASS:Successful build found"
+    echo "CHECK:run-build:PASS:Successful build with Hello World in Console Output found"
   else
-    echo "CHECK:run-build:FAIL:No successful builds yet — click 'Build with Parameters' and wait for the blue ball"
+    echo "CHECK:run-build:FAIL:Run Build with Parameters using Hello World, wait for the blue ball, and confirm Console Output contains Hello World"
   fi
 
 hints:
@@ -128,3 +135,4 @@ hints:
   - "The parameter Name must be exactly 'GREETING' — case-sensitive. Default Value should be 'Hello World'."
   - "Once a parameter exists, 'Build Now' changes to 'Build with Parameters'. Click it, leave the field as-is, and hit Build."
   - "In the Execute shell command, write echo \"$GREETING\" — the quotes ensure the value is passed correctly to the shell."
+  - "Open the completed build number and click Console Output. You should see Hello World."
