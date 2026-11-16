@@ -33,10 +33,18 @@ pushes the Drizzle schema. It does not install cron or manage durable backups;
 use the deployment/host scheduler for recurring backups.
 
 The imported project requires PostgreSQL for authentication, sessions, progress,
-and lab data. Replit setup provisions this through the `postgresql-16` module in
-`.replit`; `DATABASE_URL` is supplied automatically. `SESSION_SECRET` must be
+and lab data. The workspace's managed database supplies `DATABASE_URL`
+automatically. `SESSION_SECRET` must be
 available as a Replit Secret, and `BETTER_AUTH_URL` must match the current
 `REPLIT_DEV_DOMAIN` when the domain changes.
+
+Import setup restored dependencies, applied the development schema, and started
+the existing API, web, and component-preview workflows. Better Auth, Express,
+and Orval were updated because the imported versions (or their dependencies)
+were blocked by the package firewall. Workspace type checks, the frontend
+production build, public API checks, and a disposable Docker container check
+passed. The landing page was visually checked; signed-in lab flows were not
+verified. GitHub synchronization loaded 77 YAML labs (88 total with built-ins).
 
 ## Environment Variables
 

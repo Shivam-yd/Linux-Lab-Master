@@ -63,7 +63,7 @@ packages = ["vim-full"]
 [userenv]
 
 [userenv.shared]
-BETTER_AUTH_URL = "https://6c15d9be-8376-42db-91c9-65d9348efcc5-00-zwal37txg84n.pike.replit.dev"
+BETTER_AUTH_URL = "https://95ef33f4-8c4f-4d84-a137-f6528db18555-00-3ciw1vqfrnrdy.sisko.replit.dev"
 ADMIN_EMAILS = "robert4host@gmail.com"
 NODE_ENV = "development"
 
