@@ -31,9 +31,9 @@ Linux Lab Master is a self-hosted web application that provides **browser-based 
 | **Linux** | L1 · L2 · L3 | 29 | Filesystem, processes, networking, permissions, scripting, system administration |
 | **Terraform** | L1 · L2 · L3 | 30 | Infrastructure as Code — variables, modules, state, workspaces, lifecycle rules |
 | **Jenkins** | L1 | 5 | CI/CD fundamentals — server setup and GUI-based jobs |
-| **Docker** | L1 | 11 | Images, containers, exec/logs, Dockerfiles, volumes — all taught via a realistic in-sandbox simulator |
+| **Docker** | L1 | 11 | Real images, containers, builds, logs, and volumes using Docker-in-Docker; requires a privileged-capable host |
 | **Git** | L1 | 10 | Init, commits, branching, remotes, stash & reset |
-| **Kubernetes** | L1 | 2 | Pods and manifests — practise Kubernetes concepts with kubectl |
+| **Kubernetes** | L1 | 2 | Pods and manifests — conceptual exercises using simulated cluster responses, not a live Kubernetes cluster |
 | **Ansible** | L1 | 1 | Introductory configuration and automation |
 
 > The catalog currently contains 88 labs: 77 YAML definitions fetched from this
@@ -232,8 +232,8 @@ C:\Program Files\LinuxLabs\LinuxLabs.err.log
 ### ☁️ Replit
 
 The imported project is configured as a pnpm workspace with managed API and web
-workflows. Replit supplies PostgreSQL through the `postgresql-16` module and
-injects `DATABASE_URL`; add `SESSION_SECRET` as a Replit Secret before starting.
+workflows. The managed PostgreSQL database supplies `DATABASE_URL`; add
+`SESSION_SECRET` as a Replit Secret before starting.
 
 ```bash
 bash scripts/setup-replit.sh
@@ -250,6 +250,34 @@ If Docker is unavailable, lab browsing, authentication, and progress tracking
 remain available but sandbox deployment is unavailable. The API warms the lab
 images at startup and reports a normal lab-start error for any image that could
 not be pulled.
+
+Docker daemon access alone is not enough for Docker-in-Docker: this workspace's
+host currently rejects privileged containers with a `sysfs` permission error.
+The 11 Docker labs require running the sandbox service on a host that permits
+privileged containers. They are not silently replaced by simulations.
+
+Linux Starter includes Linux labs. DevOps Pro includes all seven tracks through
+the existing 14-day trial flow. An existing Starter user can upgrade from their
+profile or any locked track; no payment is collected during early access.
+
+To check the catalog's metadata, task-to-grader mappings, and shell syntax:
+
+```bash
+pnpm --filter @workspace/api-server run audit:labs
+```
+
+For disposable real-container startup, terminal-user, and unsolved-grader checks:
+
+```bash
+pnpm --filter @workspace/api-server run smoke:labs
+# Optional: pass specific lab IDs after the script name.
+pnpm --filter @workspace/api-server run smoke:labs linux-disk-usage git-init-commit
+```
+
+The smoke check skips privileged Docker, service images, and simulated
+Kubernetes exercises. It does not prove every student solution or GUI task
+works. Some setup scripts require network access; an offline deployment needs
+prebuilt images containing those dependencies.
 
 Certificates and their public verification links work the same way on Replit.
 If direct clipboard access is blocked in an embedded preview, the Share button

@@ -54,6 +54,7 @@ terminals:
     cwd: "/root"
 
 setupScript: |
+  set -e
   apt-get update -qq && apt-get install -y -qq procps
   echo "Process lab ready"
 

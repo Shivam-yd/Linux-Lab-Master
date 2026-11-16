@@ -97,6 +97,11 @@ terminals:
     cwd: "/root/work"
 
 setupScript: |
+  set -e
+  # Login shells reset PATH; keep the image's real Ansible environment available.
+  test -x /opt/venv/bin/ansible
+  mkdir -p /etc/profile.d
+  echo 'export PATH="/opt/venv/bin:$PATH"' > /etc/profile.d/ansible.sh
   mkdir -p /root/work /opt/webapp
 
   # Inventory — 'webservers' group with localhost using a local connection.

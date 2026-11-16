@@ -73,11 +73,11 @@ verifyScript: |
   if [ -f "$MAIN" ] && grep -v '^[[:space:]]*#' "$MAIN" | grep -qE 'each\.value'; then
     echo "CHECK:each_value_used:PASS:input references each.value"
   else
-    echo "CHECK:each_value_used:FAIL:main.tf's input should reference each.value, e.g. \"workspace-for-${each.value}\""
+    echo "CHECK:each_value_used:FAIL:main.tf's input should reference each.value, e.g. \"workspace-for-\${each.value}\""
   fi
 
   # CHECK: keyed_instances_applied
-  KEYED=$(terraform state list 2>/dev/null | grep -cE '^terraform_data\.team_workspace\["(platform|billing|growth)"\]$' || echo 0)
+  KEYED=$(terraform state list 2>/dev/null | grep -cE '^terraform_data\.team_workspace\["(platform|billing|growth)"\]$' || true)
   if [ "$KEYED" -eq 3 ]; then
     echo "CHECK:keyed_instances_applied:PASS:three keyed team_workspace instances found in state"
   else

@@ -23,7 +23,7 @@ const PLANS = [
     id: "devops-pro",
     name: "DevOps Pro",
     description: "Everything in Starter plus all DevOps tracks, with a 14-day Pro trial.",
-    tracks: ["Linux", "Docker", "Terraform", "Jenkins", "Git"],
+    tracks: ["Linux", "Docker", "Terraform", "Jenkins", "Git", "Kubernetes", "Ansible"],
     features: ["All Linux labs", "All DevOps labs", "14-day Pro trial", "Progress tracking", "Certificates"],
     Icon: Server,
     pro: true,
@@ -34,7 +34,7 @@ export default function ChoosePlan() {
   useMeta("Choose a DevOps Training Plan — DevLabMaster", undefined, { indexable: false })
   const [, setLocation] = useLocation()
   const { data: session, isPending } = useSession()
-  const { plan: currentPlan, hasSubscription, isLoading: planLoading } = usePlan()
+  const { plan: currentPlan, hasSubscription } = usePlan()
   const [choosing, setChoosing] = useState<string | null>(null)
 
   if (!isPending && !session?.user) return <Redirect to="/sign-in" />

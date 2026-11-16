@@ -74,11 +74,19 @@ private storage outside the repository.
 ## Lab Sandboxes
 
 Terminal labs spin up Docker containers via the Docker daemon. The current
-Replit runtime exposes Docker, so live sandboxes are available here; if a future
+Replit runtime exposes Docker, so ordinary live sandboxes are available here; if a future
 runtime does not expose the daemon, lab browsing, authentication, and progress
 tracking still work but sandbox deployment will be unavailable. The API warms
 the images referenced by the lab registry at startup; image-pull failures are
 reported per lab instead of stopping the API.
+
+The current host rejects privileged containers (`sysfs: operation not permitted`),
+so all 11 real Docker-in-Docker labs need a privileged-capable sandbox host.
+Kubernetes lessons currently use simulated cluster responses, not a live cluster.
+Run `pnpm --filter @workspace/api-server run audit:labs` for definition checks,
+and `pnpm --filter @workspace/api-server run smoke:labs` for disposable container
+startup, terminal-user, and baseline-grader checks. The latter skips privileged,
+service-image, and simulated Kubernetes labs; it does not complete student work.
 
 ## User Preferences
 

@@ -5,6 +5,7 @@ import { requireAuth } from "../middleware/auth";
 import { getRunningContainer, getSessionRow } from "../lib/docker/manager";
 import { getLabByIdAsync } from "../lib/labs/registry";
 import { logger } from "../lib/logger";
+import { preserveJenkinsHead, rewriteJenkinsText } from "../lib/jenkins-proxy";
 
 const router: IRouter = Router();
 
@@ -116,61 +117,6 @@ router.use("/labs/:labId/ui", requireAuth, async (req, res): Promise<void> => {
   const rootFallbackPath = upstreamPrefix && proxyPath.startsWith(upstreamPrefix)
     ? (proxyPath.slice(upstreamPrefix.length) || "/")
     : undefined;
-  const rewriteText = (text: string): string => {
-    // Protect URLs that already point through this proxy before rewriting
-    // Jenkins' own /jenkins references. Without this guard, a second pass
-    // turns /api/labs/<id>/ui/jenkins into nested proxy paths.
-    const marker = "__DEVLAB_JENKINS_PROXY_PATH__";
-    const concatenatedSlashMarker = "__DEVLAB_CONCATENATED_ROOT_SLASH__";
-    const staplerDataUrlMarker = "__DEVLAB_JENKINS_STAPLER_DATA_URL__";
-    const protectedText = text
-      .split(proxyJenkinsPrefix).join(marker)
-      // bind.js appends data-url to a generated Stapler endpoint. Keep this
-      // Jenkins-relative so it is not concatenated with the outer proxy URL.
-      .replace(
-        /((?:data-url|data-stapler-url)=["'`])\/jenkins(?=\/|["'`)\s?#]|$)/gi,
-        `$1${staplerDataUrlMarker}`,
-      )
-      // Jenkins' JavaScript sometimes builds a relative URL in pieces:
-      // `"job/" + parentName + "/api/json"`. The final slash is not a
-      // root-relative URL and must not be rewritten into the outer proxy.
-      .replace(/(\+\s*["'])\//g, `$1${concatenatedSlashMarker}`);
-    const rewritten = protectedText
-      // Rewrite Jenkins-prefixed URLs only when they are used as URL values.
-      // A global replacement corrupts visible breadcrumbs and inline page data
-      // on dynamic pages such as New Item.
-      .replace(
-        /(["'`=])\/jenkins(?=\/|["'`)\s?#]|$)/g,
-        `$1${proxyJenkinsPrefix}`,
-      )
-      // Jenkins' dynamic configuration markup uses URL-valued attributes such
-      // as data-proxy-url and helpURL. Keep those requests inside this proxy.
-      .replace(
-        /((?:data-proxy-url|helpURL)=["'`])\/jenkins(?=\/|["'`)\s?#]|$)/gi,
-        `$1${proxyJenkinsPrefix}`,
-      )
-      // Some Jenkins responses already include the service mount used by
-      // this app (/ui/jenkins). Treat it as the Jenkins context path rather
-      // than adding the proxy prefix a second time.
-      .replace(
-        /(["'`=])\/ui\/jenkins(?=\/|["'`)\s?#]|$)/gi,
-        `$1${proxyJenkinsPrefix}`,
-      )
-      // Keep root-relative Jenkins links inside the lab proxy too.
-      .replace(
-        /(["'`])\/(?!jenkins(?=\/|["']|$))(?!ui\/jenkins(?=\/|["']|$))(?!api\/labs\/)/g,
-        `$1${proxyPrefix}${upstreamPrefix}/`,
-      )
-      // CSS url(/static/...) has no quote or equals sign before the slash.
-      .replace(
-        /url\(\s*\/(?!jenkins(?=\/|["')]|$))(?!ui\/jenkins(?=\/|["')]|$))(?!api\/labs\/)/g,
-        `url(${proxyPrefix}${upstreamPrefix}/`,
-      );
-    return rewritten
-      .split(marker).join(proxyJenkinsPrefix)
-      .split(staplerDataUrlMarker).join("/jenkins")
-      .split(concatenatedSlashMarker).join("/");
-  };
 
   type ProxyTarget = { hostname: string; port: number; label: string };
   const targets: ProxyTarget[] = [];
@@ -196,6 +142,9 @@ router.use("/labs/:labId/ui", requireAuth, async (req, res): Promise<void> => {
   headers["accept-encoding"] = "identity";
   delete (headers as Record<string, unknown>)["content-length"];
   delete (headers as Record<string, unknown>)["transfer-encoding"];
+  // A 304 could reuse an old, incorrectly rewritten script or stale crumb.
+  delete headers["if-none-match"];
+  delete headers["if-modified-since"];
 
   const sendRequest = (
     targetIndex: number,
@@ -295,9 +244,16 @@ router.use("/labs/:labId/ui", requireAuth, async (req, res): Promise<void> => {
         proxyRes.on("data", (c: Buffer) => chunks.push(c));
         proxyRes.on("end", () => {
           const text = Buffer.concat(chunks).toString("utf8");
-           const rewritten = rewriteText(text);
+           const rewrittenText = rewriteJenkinsText(text, proxyPrefix, upstreamPrefix);
+           const rewritten = isHtml && lab.image.startsWith("jenkins/")
+             ? preserveJenkinsHead(rewrittenText)
+             : rewrittenText;
           const outHeaders = { ...proxyRes.headers };
           delete outHeaders["content-length"]; // byte length changed after rewrite
+           delete outHeaders["etag"];
+           delete outHeaders["last-modified"];
+           delete outHeaders["expires"];
+           outHeaders["cache-control"] = "private, no-store";
           res.writeHead(proxyRes.statusCode ?? 200, outHeaders);
           res.end(rewritten);
         });

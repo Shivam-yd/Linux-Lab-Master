@@ -47,6 +47,8 @@ const PLANS = [
       { icon: Layers,    label: "Terraform", color: "#c084fc" },
       { icon: Server,    label: "Jenkins",   color: "#f97316" },
       { icon: GitBranch, label: "Git",       color: "#f87171" },
+      { icon: Server,    label: "Kubernetes", color: "#60a5fa" },
+      { icon: Layers,    label: "Ansible",    color: "#f472b6" },
     ],
     features: [
       "Everything in Linux Starter",
@@ -55,7 +57,7 @@ const PLANS = [
       "Jenkins CI/CD pipelines",
       "Git version control",
     ],
-    callout: "All future tracks included — one plan, forever.",
+    callout: "All seven tracks included in your 14-day Pro trial.",
   },
 ]
 
@@ -65,6 +67,8 @@ const COMPARE = [
   { label: "Terraform labs",          starter: false, pro: true  },
   { label: "Jenkins labs",            starter: false, pro: true  },
   { label: "Git labs",                starter: false, pro: true  },
+  { label: "Kubernetes labs",         starter: false, pro: true  },
+  { label: "Ansible labs",            starter: false, pro: true  },
   { label: "Real terminal sandboxes", starter: true,  pro: true  },
   { label: "Progress tracking",       starter: true,  pro: true  },
   { label: "Completion certificate",  starter: true,  pro: true  },

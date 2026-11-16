@@ -10,6 +10,7 @@ import {
 } from "@workspace/db/schema";
 import { getLabByIdAsync } from "../labs/registry";
 import { logger } from "../logger";
+import { runJenkinsVerifier } from "../jenkins-verifier";
 
 const docker = new Docker({ socketPath: "/var/run/docker.sock" });
 
@@ -528,7 +529,9 @@ export async function startSession(
       return upsertSessionRow(studentId, labId, {
         status: "error",
         containerId: null,
-        errorMessage: message,
+        errorMessage: lab.privileged && message.includes("operation not permitted")
+          ? "This host blocks privileged containers required for real Docker-in-Docker labs. Run the sandbox service on a Docker host that supports privileged containers; no simulated Docker fallback is used."
+          : message,
         startedAt: null,
       });
     }
@@ -621,7 +624,33 @@ export async function verifyLab(
   if (!container) {
     throw new Error("Lab session is not running. Start the sandbox before running checks.");
   }
-  const result = await runExec(container, [lab.shell ?? "sh", "-lc", lab.verifyScript], { user: "root" });
+  let result = await runExec(container, [lab.shell ?? "sh", "-lc", lab.verifyScript], {
+    user: "root",
+    cwd: lab.terminals[0]?.cwd,
+  });
+  if (
+    lab.image.startsWith("jenkins/") &&
+    result.exitCode !== 0 &&
+    /(?:setns|OCI runtime exec failed)/i.test(result.output)
+  ) {
+    // Some nested hosts cannot docker-exec into images whose PID 1 is
+    // non-root. Jenkins can still run its real shell grader as its own user.
+    const info = await container.inspect();
+    const networks = Object.values(info.NetworkSettings.Networks);
+    const hostPort = info.NetworkSettings.Ports["8080/tcp"]?.[0]?.HostPort;
+    const urls = [
+      ...(process.env.NODE_IP && hostPort ? [`http://${process.env.NODE_IP}:${hostPort}/jenkins`] : []),
+      ...networks.filter(network => network.IPAddress).map(network => `http://${network.IPAddress}:8080/jenkins`),
+      ...networks.filter(network => network.Gateway && hostPort).map(network => `http://${network.Gateway}:${hostPort}/jenkins`),
+      ...(hostPort ? [`http://127.0.0.1:${hostPort}/jenkins`] : []),
+    ];
+    logger.info({ labId, studentId }, "Running real Jenkins grader through its authenticated service API");
+    result = await runJenkinsVerifier(urls, lab.verifyScript);
+  }
+  if (result.exitCode !== 0) {
+    logger.error({ labId, studentId, exitCode: result.exitCode, output: result.output }, "Verification script failed");
+    throw new Error(`Verification could not run (exit ${result.exitCode}). Your work has been preserved.`);
+  }
   const taskLabelMap = new Map(lab.tasks.map((t) => [t.id, t.description]));
   const byId = new Map<string, { id: string; label: string | null; passed: boolean; message: string }>();
   const lineRe = /^CHECK:([^:]+):(PASS|FAIL):(.*)$/;

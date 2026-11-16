@@ -27,15 +27,15 @@ instructions: |
   **Your task:** Write `main.tf` in `/root/tf-lab` with a `terraform_data.greeting` resource, then run `terraform init`, `terraform plan`, `terraform apply`, and finally `terraform destroy` — leaving the state file with zero managed resources.
 
   **What You'll Deliver**
-  - `.terraform` directory created by `terraform init`
-  - `terraform_data.greeting` recorded in `terraform.tfstate` after apply
+  - `init.log` containing successful `terraform init` output
+  - `terraform_data.greeting` recorded in `terraform.tfstate.backup` after destroy
   - State file showing zero managed resources after `terraform destroy`
 
   ## Steps
 
   1. `cd /root/tf-lab`
   2. Write `main.tf` with `resource "terraform_data" "greeting" { input = "hello, terraform" }`
-  3. `terraform init`
+  3. `terraform init -no-color > init.log && cat init.log`
   4. `terraform plan`
   5. `terraform apply -auto-approve`
   6. `cat terraform.tfstate` — confirm the resource is recorded
@@ -44,7 +44,7 @@ instructions: |
 
 tasks:
 - id: "init_ran"
-  description: "Run terraform init so a .terraform directory exists in /root/tf-lab"
+  description: "Save successful terraform init output to /root/tf-lab/init.log"
 - id: "applied_state"
   description: "Apply main.tf so terraform.tfstate records the terraform_data.greeting resource"
 - id: "destroyed_clean"
@@ -66,15 +66,15 @@ verifyScript: |
   STATE="$LAB/terraform.tfstate"
 
   # CHECK: init_ran
-  if [ -d "$LAB/.terraform" ]; then
-    echo "CHECK:init_ran:PASS:.terraform directory exists"
+  if grep -q 'Terraform has been successfully initialized!' "$LAB/init.log" 2>/dev/null; then
+    echo "CHECK:init_ran:PASS:init.log records successful initialization"
   else
-    echo "CHECK:init_ran:FAIL:.terraform directory not found — run terraform init in /root/tf-lab"
+    echo "CHECK:init_ran:FAIL:Run terraform init -no-color > init.log in /root/tf-lab"
   fi
 
   # CHECK: applied_state
-  if [ -f "$STATE" ] && grep -q '"greeting"' "$STATE" 2>/dev/null && grep -q '"mode":[[:space:]]*"managed"' "$STATE" 2>/dev/null; then
-    echo "CHECK:applied_state:PASS:terraform_data.greeting is recorded in state"
+  if [ -f "$STATE.backup" ] && grep -q '"greeting"' "$STATE.backup" 2>/dev/null && grep -q '"mode":[[:space:]]*"managed"' "$STATE.backup"; then
+    echo "CHECK:applied_state:PASS:Pre-destroy state backup records the applied greeting resource"
   else
     echo "CHECK:applied_state:FAIL:No applied state for terraform_data.greeting found. Run terraform apply -auto-approve"
   fi

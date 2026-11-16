@@ -4,7 +4,7 @@ import { db } from "@workspace/db";
 export type Plan = "linux-starter" | "devops-pro";
 
 // Tracks that require devops-pro plan.
-export const PRO_TRACKS = new Set(["docker", "terraform", "jenkins", "git"]);
+export const PRO_TRACKS = new Set(["docker", "terraform", "jenkins", "git", "kubernetes", "ansible"]);
 
 const ACTIVE_SUB = sql`
   status = 'active'

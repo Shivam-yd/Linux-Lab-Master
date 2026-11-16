@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:jenkins-proxy": "node ./scripts/test-jenkins-proxy.mjs",
+    "smoke:jenkins": "node ./scripts/smoke-jenkins.mjs",
+    "audit:labs": "node ./scripts/audit-labs.mjs",
+    "smoke:labs": "node ./scripts/smoke-labs.mjs",
     "dev": "export NODE_ENV=development && pnpm run build && pnpm run start",
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",

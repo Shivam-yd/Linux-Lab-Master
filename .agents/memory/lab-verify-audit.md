@@ -71,6 +71,27 @@ Ubuntu 24.04 containers have an empty package index by default.
 - **Bad:** `apt-get install -y xmllint || true` — silently skips install, tool absent, verify fails.
 - **Fix:** `apt-get update -qq >/dev/null 2>&1 && apt-get install -y -qq <pkg> >/dev/null 2>&1 || true`
 
+## Terraform verification rules
+
+Grade from the lab's working directory, not the container image's default
+directory. CLI state/workspace commands otherwise inspect the wrong state.
+
+**Why:** Terraform scripts mixed absolute-file checks with relative CLI
+commands; valid work in the student terminal could still fail verification.
+
+**How to apply:** Keep verifier execution aligned with the first terminal's
+working directory, and test a real completed solution as well as an empty lab.
+
+Apply-then-destroy exercises must check the pre-destroy backup for proof of
+apply and the current state for proof of destruction. Built-in-only Terraform
+configurations may initialize successfully without creating `.terraform`.
+
+**Why:** Requiring an applied resource and an empty resources array in the
+same state file made the workflow exercise impossible to complete.
+
+**How to apply:** Preserve operation-specific evidence explicitly in the
+instructions and verify the evidence left by the final documented step.
+
 ## DB patch workflow
 
 After fixing a YAML, patch the DB immediately (sync pulls from GitHub, not local files):

@@ -206,7 +206,7 @@ export default function ProfilePage() {
                 </div>
                 <div>
                   <p className="text-sm font-semibold">DevOps Pro</p>
-                  <p className="text-xs text-muted-foreground">All tracks — Linux, Docker, Terraform, Jenkins, Git</p>
+                  <p className="text-xs text-muted-foreground">All seven tracks — Linux, Docker, Terraform, Jenkins, Git, Kubernetes, Ansible</p>
                 </div>
               </div>
               <span className="text-xs font-bold uppercase tracking-wider text-primary border border-primary/30 bg-primary/10 rounded-full px-2 py-0.5 shrink-0">Active</span>

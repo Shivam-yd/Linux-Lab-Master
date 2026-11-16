@@ -40,17 +40,17 @@ Sub-folders are just for organisation — the app recursively picks up every
 
 ---
 
-## ⚠️ Sandbox scripts have NO outbound internet — read this before writing any script
+## Sandbox networking and real-tool requirements
 
-Every lab runs in an isolated Docker container. In the Replit runtime, the
-container has **no outbound internet/DNS access**, and you should not assume
-that runtime networking is available on other self-hosted deployments. This
-means:
+Every lab runs in an isolated Docker container. Outbound network access varies
+by host and runtime session: it has both worked and failed in this workspace.
+Verify it in the target environment rather than assuming either behavior.
+For portable or offline deployments:
 
 - `apt-get`, `apk add`, `pip install`, `npm install`, `curl <url>`,
-  `wget <url>`, `git clone` — **none of these work at runtime**, even with
-  `-qq` or `--quiet` flags. They will hang or fail silently, and any lab that
-  depends on them will look "broken" to students no matter what they do.
+  `wget <url>`, remote `git clone` — all require network access. A local-path
+  `git clone` does not. Missing runtime dependencies must fail setup explicitly,
+  not display a ready sandbox whose tools are absent.
 - The host/API startup process pulls the `image:` field ahead of time when
   possible. That pull is outside the lab container, so the fix is always to
   choose or build an image that already contains everything the lab needs —
@@ -69,10 +69,9 @@ means:
    `grep`, `find`, `awk`, `sed`, networking basics, etc. Run
    `docker run --rm alpine:latest busybox --list` to see the full applet
    list before assuming a tool is missing.
-3. **If a required tool truly isn't available anywhere,** write a small
-   POSIX-`sh` shim script in `setupScript` that fakes the minimum behavior
-   the lab's tasks need (see `labs/linux/03-cron-scheduling.yaml`'s `at`
-   shim for a worked example) — do not fall back to a package manager.
+3. **If a required tool isn't in the selected image,** choose or build a suitable
+   image. Existing compatibility shims and conceptual simulations must be
+   disclosed; they are not equivalent to executing the real service.
 4. **Before writing the real `setupScript`/`verifyScript`,** manually pull
    the candidate image and exec into it to confirm the commands you plan to
    use actually exist:
@@ -451,8 +450,8 @@ The app picks it up within **1 hour** (background sync runs every 60 minutes), o
 
 - `order` values don't need to be contiguous.  Use `100, 200, 300…` so you can
   insert labs between existing ones without renumbering.
-- The `setupScript` runs once when the student clicks "Deploy Sandbox". There
-  is no network access, so it can never call a package manager — pick an
+- The `setupScript` runs once when the student clicks "Deploy Sandbox". For an
+  offline deployment it cannot depend on a package manager — pick an
   `image` that already has what you need, or fake missing tools with a small
   shell shim (see the warning near the top of this file).
 - The `verifyScript` is run every time the student clicks "Check".  It must be

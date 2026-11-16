@@ -45,6 +45,8 @@ const PLANS = {
       { icon: Layers,    label: "Terraform", color: "#c084fc" },
       { icon: Server,    label: "Jenkins",   color: "#f97316" },
       { icon: GitBranch, label: "Git",       color: "#f87171" },
+      { icon: Server,    label: "Kubernetes", color: "#60a5fa" },
+      { icon: Layers,    label: "Ansible",    color: "#f472b6" },
     ],
     features: [
       "Everything in Linux Starter",
@@ -54,7 +56,7 @@ const PLANS = {
       "Git version control",
       "All future tracks included",
     ],
-    labCount: "85 labs",
+    labCount: "88 labs",
     duration: "~40 hrs",
   },
 } as const
@@ -139,11 +141,14 @@ export default function CheckoutPage() {
         credentials: "include",
         body: JSON.stringify({ plan: planId }),
       })
-      if (!res.ok) throw new Error()
-      await qc.invalidateQueries({ queryKey: ["account", "plan"] })
+      if (!res.ok) {
+        const body = await res.json().catch(() => null)
+        throw new Error(body?.error ?? "Could not activate your plan. Please try again.")
+      }
       setDone(true)
-    } catch {
-      setError("Something went wrong. Please try again.")
+      await qc.invalidateQueries({ queryKey: ["account", "plan"] })
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Something went wrong. Please try again.")
       setActivating(false)
     }
   }
@@ -281,7 +286,7 @@ export default function CheckoutPage() {
           {/* CTA */}
           <div className="px-5 py-4 space-y-3">
             {error && (
-              <p className="text-xs text-destructive bg-destructive/10 border border-destructive/20 rounded-lg px-3 py-2 text-center">
+              <p role="alert" className="text-xs text-destructive bg-destructive/10 border border-destructive/20 rounded-lg px-3 py-2 text-center">
                 {error}
               </p>
             )}

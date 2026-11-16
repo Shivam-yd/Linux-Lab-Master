@@ -8,3 +8,15 @@ Embedded Jenkins instances use `--prefix=/jenkins`, but some Jenkins pages can e
 **Why:** A page can load successfully while a later action such as Console Output returns Jenkins' own 404 because only the initial prefixed URL was routed correctly. Conversely, forcing every relative URL to the proxy prefix breaks dynamic Jenkins pages such as New Item and can leave a blank body. Rewriting every slash after `=` or `(` can also corrupt JavaScript regex literals, preventing Jenkins bundles from parsing at all.
 
 **How to apply:** When changing the UI proxy, test initial login, New Item's `itemCategories` bootstrap, post-login redirects, job pages, build pages, and console output; preserve handling for prefixed, root-relative, absolute, and relative URLs. Canonicalize a bare `/jenkins` redirect/request to `/jenkins/`, including its query string.
+
+Do not rewrite arbitrary quoted root-relative JavaScript fragments.
+
+**Why:** Jenkins prepends its base URL to `jenkins.get("/i18n/...")` and Stapler appends `"/render"` to a bound endpoint. Rewriting those fragments duplicates the outer proxy path. Jenkins scripts can remain browser-cached for a year, hiding a correct server fix.
+
+**How to apply:** Restrict generic root-relative rewriting to HTML URL attributes and CSS URLs. Preserve JavaScript fragments; invalidate transformed script caches when rewriting behavior changes.
+
+Preserve the original head metadata before Jenkins scripts run in preview iframes.
+
+**Why:** Preview script injection before the doctype can make the browser create an implicit head and discard attributes on Jenkins' later head tag. Missing base URL and crumb metadata cause undefined URLs and CSRF failures even when raw HTTP responses look correct.
+
+**How to apply:** Test actual iframe DOM attributes and form submission, not just fetched HTML. Restore metadata without disabling Jenkins CSRF protection.

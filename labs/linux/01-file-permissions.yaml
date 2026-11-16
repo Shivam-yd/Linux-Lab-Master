@@ -61,6 +61,7 @@ terminals:
     cwd: "/root"
 
 setupScript: |
+  set -e
   apt-get update -qq && apt-get install -y -qq acl
   groupadd devteam 2>/dev/null || true
   useradd -m -G devteam alice 2>/dev/null || true
@@ -78,7 +79,7 @@ verifyScript: |
 
   # CHECK: sticky-tmp
   perms=$(stat -c "%a" /shared/uploads 2>/dev/null)
-  if [[ "$perms" == *1* ]]; then
+  if [[ "$perms" =~ ^[0-7]{3,4}$ ]] && (( (8#$perms & 01000) != 0 )); then
     echo "CHECK:sticky-tmp:PASS:Sticky bit is set on /shared/uploads"
   else
     echo "CHECK:sticky-tmp:FAIL:Sticky bit not found on /shared/uploads (got $perms)"
@@ -101,5 +102,5 @@ verifyScript: |
 hints:
   - "Use `chmod 2775 /shared/project` to set SGID + rwxrwxr-x, then `chown root:devteam /shared/project`"
   - "Sticky bit: `chmod +t /shared/uploads` or `chmod 1777 /shared/uploads`"
-  - "ACL: `setfacl -m u:auditor:r-x /shared/project`"
+  - "ACL: `setfacl -m u:auditor:r-- /shared/project`"
   - "Find SUID files: `find /usr/bin -perm -4000 -type f > /root/suid-report.txt`"
