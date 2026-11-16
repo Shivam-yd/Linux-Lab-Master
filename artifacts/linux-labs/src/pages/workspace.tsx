@@ -571,7 +571,7 @@ export default function Workspace() {
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <Link href={`${basePath}/pricing`}
+            <Link href={`${basePath}/checkout?plan=devops-pro`}
               className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
             >
               <Zap className="w-4 h-4" />

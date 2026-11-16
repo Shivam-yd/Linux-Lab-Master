@@ -222,7 +222,7 @@ export default function ProfilePage() {
                   <p className="text-xs text-muted-foreground">Linux track only</p>
                 </div>
               </div>
-              <Link href={`${basePath}/pricing`} className="text-xs font-semibold text-primary hover:underline shrink-0">
+              <Link href={`${basePath}/checkout?plan=devops-pro`} className="text-xs font-semibold text-primary hover:underline shrink-0">
                 Upgrade →
               </Link>
             </div>

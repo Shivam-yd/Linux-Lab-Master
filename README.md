@@ -5,7 +5,7 @@
 **A self-hosted, hands-on DevOps lab platform — spin up real sandboxes and learn by doing.**
 
 [![Tracks](https://img.shields.io/badge/Tracks-Linux%20·%20Terraform%20·%20Jenkins%20·%20Docker%20·%20Git%20·%20Kubernetes%20·%20Ansible-22d3ee?style=flat-square)](#-lab-tracks)
-[![Labs](https://img.shields.io/badge/Labs-85-10b981?style=flat-square)](#-lab-tracks)
+[![Labs](https://img.shields.io/badge/Labs-88-10b981?style=flat-square)](#-lab-tracks)
 [![Platform](https://img.shields.io/badge/Platform-Ubuntu%20·%20Windows-6366f1?style=flat-square)](#-installation)
 
 </div>
@@ -30,13 +30,13 @@ Linux Lab Master is a self-hosted web application that provides **browser-based 
 |-------|--------|------|-------------------|
 | **Linux** | L1 · L2 · L3 | 29 | Filesystem, processes, networking, permissions, scripting, system administration |
 | **Terraform** | L1 · L2 · L3 | 30 | Infrastructure as Code — variables, modules, state, workspaces, lifecycle rules |
-| **Jenkins** | L1 | 2 | CI/CD fundamentals — server setup and GUI-based jobs |
+| **Jenkins** | L1 | 5 | CI/CD fundamentals — server setup and GUI-based jobs |
 | **Docker** | L1 | 11 | Images, containers, exec/logs, Dockerfiles, volumes — all taught via a realistic in-sandbox simulator |
 | **Git** | L1 | 10 | Init, commits, branching, remotes, stash & reset |
 | **Kubernetes** | L1 | 2 | Pods and manifests — practise Kubernetes concepts with kubectl |
 | **Ansible** | L1 | 1 | Introductory configuration and automation |
 
-> The catalog currently contains 85 labs: 74 YAML definitions fetched from this
+> The catalog currently contains 88 labs: 77 YAML definitions fetched from this
 > repository plus 11 built-in Linux labs. Click **Fetch Labs** inside the app at
 > any time to pull the latest YAML content without restarting.
 

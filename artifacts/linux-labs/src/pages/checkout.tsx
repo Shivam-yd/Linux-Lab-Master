@@ -54,7 +54,7 @@ const PLANS = {
       "Git version control",
       "All future tracks included",
     ],
-    labCount: "82 labs",
+    labCount: "85 labs",
     duration: "~40 hrs",
   },
 } as const
@@ -65,7 +65,7 @@ export default function CheckoutPage() {
   useMeta("Checkout — DevLabMaster", undefined, { indexable: false })
   const [, setLocation] = useLocation()
   const { data: session, isPending } = useSession()
-  const { hasSubscription, isLoading: planLoading } = usePlan()
+  const { plan: currentPlan, hasSubscription, isLoading: planLoading } = usePlan()
   const qc = useQueryClient()
   const [activating, setActivating] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -123,8 +123,8 @@ export default function CheckoutPage() {
   )
 
   if (!isPending && !session?.user) return <Redirect to="/sign-in" />
-  if (!isPending && !planLoading && hasSubscription) return <Redirect to="/dashboard" />
   if (planId && !(planId in PLANS)) return <Redirect to="/choose-plan" />
+  if (!isPending && !planLoading && hasSubscription && currentPlan === planId) return <Redirect to="/dashboard" />
 
   const plan = planId ? PLANS[planId] : null
   if (!plan) return <Redirect to="/choose-plan" />
@@ -274,7 +274,7 @@ export default function CheckoutPage() {
               <span className="text-lg">₹0</span>
             </div>
             <p className="text-xs text-muted-foreground">
-              Paid plans launching soon — early users get a discount.
+              DevOps Pro includes a 14-day trial. No payment is collected during early access.
             </p>
           </div>
 
@@ -293,7 +293,7 @@ export default function CheckoutPage() {
             >
               {activating
                 ? <><Loader2 className="w-4 h-4 animate-spin" /> Activating…</>
-                : <>Activate plan <ArrowRight className="w-4 h-4" /></>}
+                : <>{planId === "devops-pro" && hasSubscription ? "Upgrade to DevOps Pro" : planId === "devops-pro" ? "Start 14-day Pro trial" : "Activate Linux Starter"} <ArrowRight className="w-4 h-4" /></>}
             </Button>
             <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
               <ShieldCheck className="w-3.5 h-3.5" />

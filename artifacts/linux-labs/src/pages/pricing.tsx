@@ -3,6 +3,7 @@ import { useMeta } from "@/hooks/use-meta"
 import { Link } from "wouter"
 import { Terminal, Container, Layers, Server, GitBranch, Check, X, ArrowRight, Zap } from "lucide-react"
 import { useSession } from "@/lib/auth-client"
+import { usePlan } from "@/lib/use-plan"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { cn } from "@/lib/utils"
 
@@ -73,6 +74,7 @@ const COMPARE = [
 export default function PricingPage() {
   useMeta("DevOps Training Plans & Pricing | DevLabMaster", "Compare DevLabMaster plans for hands-on Linux and DevOps labs. Start practising in real browser-based terminal sandboxes.")
   const { data: session, isPending } = useSession()
+  const { plan: currentPlan, hasSubscription } = usePlan()
   const [term, setTerm] = useState<"monthly" | "two-years">("monthly")
 
   return (
@@ -216,7 +218,11 @@ export default function PricingPage() {
 
               {/* CTA */}
               <Link
-                href="/sign-up"
+                href={session?.user
+                  ? plan.id === "devops-pro" && (!hasSubscription || currentPlan !== "devops-pro")
+                    ? `${basePath}/checkout?plan=devops-pro`
+                    : `${basePath}/profile`
+                  : `${basePath}/sign-up`}
                 className={cn(
                   "flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold transition-opacity",
                   plan.popular
@@ -224,7 +230,11 @@ export default function PricingPage() {
                     : "border border-border bg-card hover:bg-muted/40"
                 )}
               >
-                Start for free
+                {session?.user
+                  ? plan.id === "devops-pro" && (!hasSubscription || currentPlan !== "devops-pro")
+                    ? "Upgrade to DevOps Pro"
+                    : "View your plan"
+                  : "Start for free"}
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>

@@ -1,6 +1,6 @@
 # Linux Lab Master (DevLabMaster)
 
-A self-hosted, browser-based DevOps training platform with 85 interactive labs across Linux, Docker, Terraform, Jenkins, Git, Kubernetes, and Ansible tracks. Students get real terminal sandboxes with automatic verification.
+A self-hosted, browser-based DevOps training platform with 88 interactive labs across Linux, Docker, Terraform, Jenkins, Git, Kubernetes, and Ansible tracks. Students get real terminal sandboxes with automatic verification.
 
 ## Stack
 
@@ -8,7 +8,7 @@ A self-hosted, browser-based DevOps training platform with 85 interactive labs a
 - **API Server**: Node.js/Express (ESM), esbuild — `artifacts/api-server/`
 - **Shared libs**: `lib/db/` (Drizzle ORM + PostgreSQL), `lib/api-zod/` (Zod schemas), `lib/api-client-react/` (generated fetch client)
 - **Auth**: Better Auth (email/password; social sign-in is not enabled in the current server build)
-- **Labs**: 74 YAML definitions in `labs/`, plus 11 built-in Linux labs; synced from GitHub on startup
+- **Labs**: 77 YAML definitions in `labs/`, plus 11 built-in Linux labs; synced from GitHub on startup
 - **Certificates**: Track completion certificates with public verification links and native-share/clipboard fallback
 
 ## Running on Replit

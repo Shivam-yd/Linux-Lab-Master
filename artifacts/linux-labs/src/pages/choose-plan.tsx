@@ -34,12 +34,10 @@ export default function ChoosePlan() {
   useMeta("Choose a DevOps Training Plan — DevLabMaster", undefined, { indexable: false })
   const [, setLocation] = useLocation()
   const { data: session, isPending } = useSession()
-  const { hasSubscription, isLoading: planLoading } = usePlan()
+  const { plan: currentPlan, hasSubscription, isLoading: planLoading } = usePlan()
   const [choosing, setChoosing] = useState<string | null>(null)
 
   if (!isPending && !session?.user) return <Redirect to="/sign-in" />
-  if (!isPending && !planLoading && hasSubscription) return <Redirect to="/dashboard" />
-
   function choose(plan: string) {
     setChoosing(plan)
     setLocation(`/checkout?plan=${plan}`)
@@ -58,7 +56,11 @@ export default function ChoosePlan() {
         <div className="text-center">
           <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary tracking-widest uppercase">Currently Free</span>
           <h1 className="text-2xl font-bold mt-4 mb-2">Choose your learning path</h1>
-          <p className="text-sm text-muted-foreground">Pick a plan to unlock your labs. You can change it anytime.</p>
+          <p className="text-sm text-muted-foreground">
+            {hasSubscription
+              ? `Your current plan is ${currentPlan === "devops-pro" ? "DevOps Pro" : "Linux Starter"}. You can switch plans anytime.`
+              : "Pick a plan to unlock your labs. You can change it anytime."}
+          </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
@@ -99,10 +101,10 @@ export default function ChoosePlan() {
                 variant={pro ? "default" : "outline"}
                 className="w-full"
                 onClick={() => choose(id)}
-                disabled={!!choosing}
+                disabled={!!choosing || (hasSubscription && currentPlan === id)}
               >
                 {choosing === id && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
-                Choose {name}
+                {hasSubscription && currentPlan === id ? "Current plan" : hasSubscription && pro ? "Upgrade to DevOps Pro" : `Choose ${name}`}
               </Button>
             </div>
           ))}
