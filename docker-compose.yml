@@ -43,6 +43,7 @@ services:
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      BACKUP_DIR: /var/lib/devlabmaster/backups
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - backup-data:/var/lib/devlabmaster/backups
@@ -56,7 +57,7 @@ services:
       target: web
     restart: unless-stopped
     ports:
-      - "8085:80"
+      - "${APP_PORT:-8085}:80"
     depends_on:
       - api
 

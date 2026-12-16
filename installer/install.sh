@@ -306,7 +306,7 @@ pull_image alpine/git:latest
 pull_image alpine/k8s:1.30.2
 pull_image hashicorp/terraform:1.9
 pull_image rastasheep/ubuntu-sshd:18.04
-pull_image localstack/localstack:latest
+pull_image localstack/localstack:4.14.0
 pull_image docker:dind
 pull_image cytopia/ansible:latest
 pull_image "${JENKINS_GUI_IMAGE}"

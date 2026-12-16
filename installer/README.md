@@ -1,6 +1,22 @@
 # Linux Labs — Installer Guide
 
-## Ubuntu (one command)
+## Linux Server (Interactive One-Command Setup — Recommended)
+
+Copy `installer/setup-server.sh` onto a fresh Ubuntu/Debian server (or run it from inside a cloned repository):
+
+```bash
+sudo bash installer/setup-server.sh
+```
+
+The script asks interactively for everything needed during the run:
+- Deployment mode (**Docker Compose** for a single server, or **k3s Kubernetes**)
+- Repository URL and branch (when run standalone on a fresh server)
+- Public URL / domain, HTTP port, and optional automatic HTTPS via Caddy
+- Admin email(s), plan enforcement, optional GitHub token, and optional Google OAuth
+
+It then installs Docker, checks privileged Docker-in-Docker support, generates secrets, builds and starts PostgreSQL + migrations + API + web, pre-pulls all 10 lab images, schedules verified daily 02:00 database backups, and verifies `/api/health`.
+
+## Ubuntu (k3s direct installer)
 
 Run this from the project root on the target machine:
 
