@@ -25,10 +25,15 @@ import { desc, eq, notInArray } from "drizzle-orm";
 import { logger } from "./logger";
 
 // ── Config ────────────────────────────────────────────────────────────────────
-const GITHUB_OWNER    = "Shivam-yd";
-const GITHUB_REPO     = "Linux-Lab-Master";
-const LABS_PATH       = "labs";
+const GITHUB_OWNER     = "Shivam-yd";
+const GITHUB_REPO      = "Linux-Lab-Master";
+const GITHUB_BRANCH    = "main";
+const LABS_PATH        = "labs";
 const POLL_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
+
+// Cached ETag for GitHub Git Trees conditional requests (304 responses do not
+// count against GitHub's REST API rate limit).
+let _lastTreeEtag: string | null = null;
 
 /**
  * Lab IDs that are permanently excluded from sync.
@@ -40,13 +45,16 @@ const SYNC_DENY_LIST = new Set([
   "git-tags-basics",      // duplicate of git-tagging
 ]);
 
-// Optional: set GITHUB_TOKEN env var to raise rate limit from 60 → 5 000 req/hr
-const githubHeaders = (): Record<string, string> => {
+// Optional: set GITHUB_TOKEN env var to raise rate limit from 60 → 5 000 req/hr.
+// GitHub REST API requires a User-Agent header on every request.
+const githubHeaders = (extra?: Record<string, string>): Record<string, string> => {
   const token = process.env["GITHUB_TOKEN"];
   return {
     Accept: "application/vnd.github+json",
+    "User-Agent": "DevLabMaster-LabSync/1.0",
     "X-GitHub-Api-Version": "2022-11-28",
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...extra,
   };
 };
 
@@ -103,45 +111,58 @@ function normalizeLabDefinition(def: ValidatedLab): ValidatedLab {
 }
 
 // ── GitHub API helpers ────────────────────────────────────────────────────────
-interface GhContent {
-  type: "file" | "dir" | "symlink" | "submodule";
-  name: string;
+interface GhTreeItem {
+  type: "blob" | "tree" | "commit";
   path: string;
-  sha:  string;
-  download_url: string | null;
+  sha: string;
 }
 
-/** Returns all YAML files found recursively under `dirPath`. */
-async function listYamlFiles(dirPath: string): Promise<GhContent[]> {
-  const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${dirPath}`;
-  const res = await fetch(url, { headers: githubHeaders() });
+interface GhContent {
+  path: string;
+  sha: string;
+  download_url: string;
+}
 
+/**
+ * Lists all *.yaml files under `labs/` in ONE GitHub API request using the
+ * Git Trees API, with ETag conditional requests so unchanged polls cost 0 quota.
+ */
+async function listYamlFilesFromTree(): Promise<{ notModified: true } | { notModified: false; files: GhContent[] }> {
+  const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/git/trees/${GITHUB_BRANCH}?recursive=1`;
+  const headers = githubHeaders(_lastTreeEtag ? { "If-None-Match": _lastTreeEtag } : undefined);
+  const res = await fetch(url, { headers });
+
+  if (res.status === 304) {
+    return { notModified: true };
+  }
   if (res.status === 404) {
-    logger.warn({ url }, "github-sync: labs directory not found in repo (not yet created?)");
-    return [];
+    logger.warn({ url }, "github-sync: repository tree not found");
+    return { notModified: false, files: [] };
   }
   if (!res.ok) {
     throw new Error(`GitHub API ${res.status}: ${await res.text()}`);
   }
 
-  const items = await res.json() as GhContent[];
-  const results: GhContent[] = [];
+  const etag = res.headers.get("etag");
+  if (etag) _lastTreeEtag = etag;
 
-  for (const item of items) {
-    if (item.type === "dir") {
-      results.push(...await listYamlFiles(item.path));
-    } else if (item.type === "file" && item.name.endsWith(".yaml")) {
-      results.push(item);
-    }
-  }
-  return results;
+  const data = (await res.json()) as { tree?: GhTreeItem[] };
+  const prefix = `${LABS_PATH}/`;
+  const files: GhContent[] = (data.tree ?? [])
+    .filter((item) => item.type === "blob" && item.path.startsWith(prefix) && item.path.endsWith(".yaml"))
+    .map((item) => ({
+      path: item.path,
+      sha: item.sha,
+      download_url: `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${item.path}`,
+    }));
+  return { notModified: false, files };
 }
 
-/** Downloads and validates a single YAML file. Returns null to skip the file. */
+/** Downloads and validates a single YAML file from raw.githubusercontent.com. */
 async function fetchAndValidateLab(file: GhContent): Promise<ValidatedLab | null> {
-  if (!file.download_url) return null;
-
-  const res = await fetch(file.download_url, { headers: githubHeaders() });
+  const res = await fetch(file.download_url, {
+    headers: { "User-Agent": "DevLabMaster-LabSync/1.0" },
+  });
   if (!res.ok) {
     logger.warn({ file: file.path, status: res.status }, "github-sync: failed to download file");
     return null;
@@ -255,17 +276,45 @@ export async function runSync(triggeredBy: "auto" | "manual" = "auto"): Promise<
   try {
     logger.info({ triggeredBy }, "github-sync: starting sync");
 
+    // Build maps from current DB rows so unchanged GitHub blob SHAs skip re-downloading.
+    const existingRows = await db.select().from(remoteLabsTable);
+    const existingById = new Map(existingRows.map((r) => [r.id, r]));
+    const existingBySha = new Map(existingRows.map((r) => [r.sha, r]));
+    const shaById = new Map(existingRows.map((r) => [r.id, r.sha]));
+
     let validated: { file: { path: string; sha: string }; def: ValidatedLab }[];
     try {
-      const files = await listYamlFiles(LABS_PATH);
-      logger.info({ count: files.length }, "github-sync: found YAML files");
-      validated = (await Promise.all(files.map(async (file) => ({
-        file,
-        def: await fetchAndValidateLab(file),
-      })))).filter(
+      const treeResult = await listYamlFilesFromTree();
+      if (treeResult.notModified && existingRows.length > 0) {
+        const totalRemote = existingRows.length;
+        await db.insert(labSyncLogTable).values({
+          status: "success",
+          labsAdded: 0,
+          labsUpdated: 0,
+          labsDeleted: 0,
+          totalRemote,
+          triggeredBy,
+        });
+        logger.info({ totalRemote, elapsedMs: Date.now() - startedAt }, "github-sync: GitHub tree unchanged (304 Not Modified)");
+        return { status: "success", labsAdded: 0, labsUpdated: 0, labsDeleted: 0, totalRemote };
+      }
+      const files = treeResult.notModified ? [] : treeResult.files;
+      logger.info({ count: files.length }, "github-sync: found YAML files in GitHub tree");
+
+      validated = (await Promise.all(files.map(async (file) => {
+        const cached = existingBySha.get(file.sha);
+        if (cached) {
+          const parsed = RemoteLabSchema.safeParse(cached.definition);
+          if (parsed.success) {
+            return { file, def: normalizeLabDefinition(parsed.data) };
+          }
+        }
+        return { file, def: await fetchAndValidateLab(file) };
+      }))).filter(
         (entry): entry is { file: GhContent; def: ValidatedLab } => entry.def !== null,
       );
     } catch (ghErr) {
+      _lastTreeEtag = null;
       const localLabs = await loadLocalYamlLabs();
       if (localLabs.length === 0) throw ghErr;
       logger.warn(
@@ -274,11 +323,6 @@ export async function runSync(triggeredBy: "auto" | "manual" = "auto"): Promise<
       );
       validated = localLabs;
     }
-
-    // Build a map of id → current SHA from the DB for change detection
-    const existingRows = await db.select().from(remoteLabsTable);
-    const existingById = new Map(existingRows.map((r) => [r.id, r]));
-    const shaById = new Map(existingRows.map((r) => [r.id, r.sha]));
 
     for (const { file, def } of validated) {
       if (SYNC_DENY_LIST.has(def.id)) {
