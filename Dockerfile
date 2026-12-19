@@ -92,7 +92,7 @@ RUN apt-get update -qq && \
     echo "deb [signed-by=/etc/apt/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
       > /etc/apt/sources.list.d/pgdg.list && \
     apt-get update -qq && \
-    apt-get install -y -qq --no-install-recommends postgresql-client-16 && \
+    apt-get install -y -qq --no-install-recommends awscli postgresql-client-16 && \
     rm -rf /var/lib/apt/lists/*
 ENV PG_MAJOR=16
 COPY --from=builder /app/artifacts/api-server/dist ./dist

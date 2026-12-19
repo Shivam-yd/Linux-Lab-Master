@@ -219,6 +219,27 @@ if prompt_yes_no "Configure Google Sign-In (OAuth)?" "n"; then
   prompt_secret "Google Client Secret" GOOGLE_CLIENT_SECRET
 fi
 
+BLOCK_METADATA="false"
+echo ""
+if prompt_yes_no "Block cloud metadata IP (169.254.169.254) from student sandboxes via iptables?" "y"; then
+  BLOCK_METADATA="true"
+fi
+
+BACKUP_S3_URI=""
+BACKUP_S3_ENDPOINT=""
+AWS_DEFAULT_REGION=""
+AWS_ACCESS_KEY_ID=""
+AWS_SECRET_ACCESS_KEY=""
+echo ""
+if prompt_yes_no "Configure optional off-server backups (S3 / Cloudflare R2 / Backblaze B2)?" "n"; then
+  echo -e "  ${DIM}Example URI: s3://my-backup-bucket/devlabmaster${RESET}"
+  prompt "S3-compatible backup URI (BACKUP_S3_URI)" "" BACKUP_S3_URI
+  prompt "Custom S3 endpoint URL (blank for AWS S3; required for R2/B2)" "" BACKUP_S3_ENDPOINT
+  prompt "Region (AWS_DEFAULT_REGION)" "auto" AWS_DEFAULT_REGION
+  prompt "Access Key ID" "" AWS_ACCESS_KEY_ID
+  prompt_secret "Secret Access Key" AWS_SECRET_ACCESS_KEY
+fi
+
 # ── Review Summary ────────────────────────────────────────────────────────────
 header "Review configuration"
 echo ""
@@ -234,6 +255,8 @@ echo -e "  Admin emails:     ${ADMIN_EMAILS:-<none>}"
 echo -e "  Enforce plans:    ${ENFORCE_PLANS}"
 echo -e "  GitHub token:     ${GITHUB_TOKEN:+<set>}${GITHUB_TOKEN:-<not set>}"
 echo -e "  Google OAuth:     ${GOOGLE_CLIENT_ID:+<configured>}${GOOGLE_CLIENT_ID:-<not configured>}"
+echo -e "  Block metadata:   ${BLOCK_METADATA}"
+echo -e "  Off-site backup:  ${BACKUP_S3_URI:-<local only>}"
 echo ""
 prompt_yes_no "Proceed with installation?" "y" || die "Installation cancelled by user."
 
@@ -272,6 +295,31 @@ if docker run --rm --privileged alpine:latest sh -c 'mkdir -p /tmp/s && mount -t
   success "Privileged containers supported — all Docker-in-Docker labs will work"
 else
   warn "Privileged containers are restricted on this host — Docker-in-Docker labs will not start here."
+fi
+
+# Create a dedicated bridge network for student sandboxes so host firewall rules
+# can target lab traffic independently of application services.
+SANDBOX_NETWORK="devlabmaster-sandbox"
+SANDBOX_BRIDGE="dlm-sandbox0"
+if docker network inspect "${SANDBOX_NETWORK}" &>/dev/null; then
+  success "Sandbox Docker network already exists (${SANDBOX_NETWORK})"
+else
+  docker network create --driver bridge \
+    --opt "com.docker.network.bridge.name=${SANDBOX_BRIDGE}" \
+    "${SANDBOX_NETWORK}" >/dev/null
+  success "Created isolated sandbox Docker network (${SANDBOX_NETWORK})"
+fi
+
+if [[ "${BLOCK_METADATA}" == "true" ]]; then
+  if command -v iptables &>/dev/null; then
+    iptables -N DOCKER-USER 2>/dev/null || true
+    if ! iptables -C DOCKER-USER -i "${SANDBOX_BRIDGE}" -d 169.254.169.254/32 -j DROP 2>/dev/null; then
+      iptables -I DOCKER-USER 1 -i "${SANDBOX_BRIDGE}" -d 169.254.169.254/32 -j DROP
+    fi
+    success "Blocked cloud metadata IP (169.254.169.254) from ${SANDBOX_BRIDGE}"
+  else
+    warn "iptables not available — skipped cloud metadata IP block rule"
+  fi
 fi
 
 # ── Step 2: Project Files ─────────────────────────────────────────────────────
@@ -347,6 +395,12 @@ ENFORCE_PLANS=${ENFORCE_PLANS}
 GITHUB_TOKEN=${GITHUB_TOKEN}
 GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
 GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+SANDBOX_NETWORK=${SANDBOX_NETWORK}
+BACKUP_S3_URI=${BACKUP_S3_URI}
+BACKUP_S3_ENDPOINT=${BACKUP_S3_ENDPOINT}
+AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION}
+AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
 EOF
 chmod 600 "${ENV_FILE}"
 success "Configuration written to ${ENV_FILE} (permissions 600)"
@@ -441,8 +495,16 @@ fi
 
 CRON_TAG="# devlabmaster-daily-backup"
 CRON_LINE="0 2 * * * ${BACKUP_CMD} >> /var/log/devlabmaster-backup.log 2>&1 ${CRON_TAG}"
-(crontab -l 2>/dev/null | grep -v "${CRON_TAG}" || true; echo "${CRON_LINE}") | crontab -
-success "Daily PostgreSQL backup scheduled at 02:00"
+CLEANUP_TAG="# devlabmaster-weekly-docker-cleanup"
+CLEANUP_SCRIPT="${INSTALL_DIR}/scripts/ops/docker-cleanup.sh"
+chmod +x "${CLEANUP_SCRIPT}" 2>/dev/null || true
+CLEANUP_LINE="0 3 * * 0 ${CLEANUP_SCRIPT} >> /var/log/devlabmaster-docker-cleanup.log 2>&1 ${CLEANUP_TAG}"
+(
+  crontab -l 2>/dev/null | grep -v "${CRON_TAG}" | grep -v "${CLEANUP_TAG}" || true
+  echo "${CRON_LINE}"
+  echo "${CLEANUP_LINE}"
+) | crontab -
+success "Daily PostgreSQL backup scheduled at 02:00 and weekly Docker cleanup scheduled Sundays at 03:00"
 
 if command -v ufw &>/dev/null && ufw status | grep -q "Status: active"; then
   if [[ "${SETUP_CADDY}" == "true" ]]; then

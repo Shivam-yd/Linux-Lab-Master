@@ -52,3 +52,16 @@ rm -f "$BACKUP_DIR"/linuxlabs-*.sql "$BACKUP_DIR"/compose-migration-*.sql
 
 echo "Backup complete: ${final}"
 echo "Retention: kept exactly one verified backup"
+
+# Optional off-server backup sync (S3, Cloudflare R2, Backblaze B2, or MinIO).
+# Runs only after the local archive is verified; local retention is unchanged.
+if [[ -n "${BACKUP_S3_URI:-}" ]]; then
+  remote_prefix="${BACKUP_S3_URI%/}"
+  command -v aws >/dev/null 2>&1 || die "BACKUP_S3_URI is set but aws CLI is not installed"
+  aws_args=()
+  [[ -n "${BACKUP_S3_ENDPOINT:-}" ]] && aws_args+=(--endpoint-url "$BACKUP_S3_ENDPOINT")
+  echo "Uploading verified backup to ${remote_prefix}/ ..."
+  aws "${aws_args[@]}" s3 cp "$final" "${remote_prefix}/$(basename "$final")" --only-show-errors
+  aws "${aws_args[@]}" s3 cp "${final}.sha256" "${remote_prefix}/$(basename "${final}.sha256")" --only-show-errors
+  echo "Off-server backup upload complete"
+fi

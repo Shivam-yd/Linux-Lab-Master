@@ -31,6 +31,21 @@ function positiveIntEnv(name: string, fallback: number): number {
 }
 
 const MAX_ACTIVE_SESSIONS_PER_STUDENT = positiveIntEnv("MAX_ACTIVE_SESSIONS_PER_STUDENT", 2);
+const SANDBOX_MEMORY_MB = positiveIntEnv("SANDBOX_MEMORY_MB", 384);
+const SANDBOX_SERVICE_MEMORY_MB = positiveIntEnv("SANDBOX_SERVICE_MEMORY_MB", 768);
+const SANDBOX_PRIVILEGED_MEMORY_MB = positiveIntEnv("SANDBOX_PRIVILEGED_MEMORY_MB", 1024);
+const SANDBOX_CPU_CORES = positiveIntEnv("SANDBOX_CPU_CORES", 1);
+const SANDBOX_NETWORK = (process.env.SANDBOX_NETWORK ?? "").trim();
+
+// Capabilities dropped from Docker's default set on non-privileged sandboxes.
+// Keeping this list within Docker's default bounding set ensures compatibility
+// across both full Linux VPS hosts and restricted nested runtimes.
+const NON_PRIVILEGED_CAP_DROP = [
+  "NET_RAW",
+  "MKNOD",
+  "AUDIT_WRITE",
+  "SETPCAP",
+];
 
 // Keep Docker's json-file logs bounded even if a lab service is unusually chatty.
 // Docker keeps the active file plus these rotated files per container.
@@ -425,11 +440,11 @@ export async function startSession(
             // useImageCmd labs (e.g. Jenkins) need more memory than plain sandboxes.
             // Docker-in-Docker labs need the most: dockerd + inner containers.
             Memory: lab.privileged
-              ? 1024 * 1024 * 1024
+              ? SANDBOX_PRIVILEGED_MEMORY_MB * 1024 * 1024
               : lab.useImageCmd
-                ? 768 * 1024 * 1024
-                : 384 * 1024 * 1024,
-            NanoCpus: 1_000_000_000,
+                ? SANDBOX_SERVICE_MEMORY_MB * 1024 * 1024
+                : SANDBOX_MEMORY_MB * 1024 * 1024,
+            NanoCpus: SANDBOX_CPU_CORES * 1_000_000_000,
             PidsLimit: lab.privileged ? 1024 : lab.useImageCmd ? 512 : 256,
             // Run a real init (tini) for ordinary sandboxes so killed
             // background processes are reaped instead of piling up as zombies.
@@ -440,6 +455,13 @@ export async function startSession(
             // Required for Docker-in-Docker labs that run a real dockerd inside
             // the sandbox. Only set when the lab explicitly requests it.
             Privileged: lab.privileged ?? false,
+            ...(!lab.privileged
+              ? {
+                  CapDrop: NON_PRIVILEGED_CAP_DROP,
+                  SecurityOpt: ["no-new-privileges:true"],
+                }
+              : {}),
+            ...(SANDBOX_NETWORK ? { NetworkMode: SANDBOX_NETWORK } : {}),
             // Explicit rotation prevents service stdout/stderr (for example,
             // Jenkins startup logs) from consuming the host disk indefinitely.
             // This applies to the outer managed container; inner DinD containers
