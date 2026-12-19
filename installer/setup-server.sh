@@ -240,6 +240,11 @@ if prompt_yes_no "Configure optional off-server backups (S3 / Cloudflare R2 / Ba
   prompt_secret "Secret Access Key" AWS_SECRET_ACCESS_KEY
 fi
 
+ALERT_WEBHOOK_URL=""
+echo ""
+echo -e "  ${DIM}Optional: Slack, Discord, or HTTP webhook URL for backup failure & disk alerts.${RESET}"
+prompt "Alert webhook URL (leave blank to skip)" "" ALERT_WEBHOOK_URL
+
 # ── Review Summary ────────────────────────────────────────────────────────────
 header "Review configuration"
 echo ""
@@ -312,11 +317,38 @@ fi
 
 if [[ "${BLOCK_METADATA}" == "true" ]]; then
   if command -v iptables &>/dev/null; then
-    iptables -N DOCKER-USER 2>/dev/null || true
-    if ! iptables -C DOCKER-USER -i "${SANDBOX_BRIDGE}" -d 169.254.169.254/32 -j DROP 2>/dev/null; then
-      iptables -I DOCKER-USER 1 -i "${SANDBOX_BRIDGE}" -d 169.254.169.254/32 -j DROP
+    FW_SCRIPT="/usr/local/sbin/devlabmaster-sandbox-fw.sh"
+    cat > "${FW_SCRIPT}" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+iptables -N DOCKER-USER 2>/dev/null || true
+if ! iptables -C DOCKER-USER -i ${SANDBOX_BRIDGE} -d 169.254.169.254/32 -j DROP 2>/dev/null; then
+  iptables -I DOCKER-USER 1 -i ${SANDBOX_BRIDGE} -d 169.254.169.254/32 -j DROP
+fi
+EOF
+    chmod 755 "${FW_SCRIPT}"
+    "${FW_SCRIPT}"
+    if command -v systemctl &>/dev/null && [[ -d /etc/systemd/system ]]; then
+      cat > /etc/systemd/system/devlabmaster-sandbox-fw.service <<EOF
+[Unit]
+Description=DevLabMaster sandbox cloud-metadata firewall rule
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=${FW_SCRIPT}
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+      systemctl daemon-reload
+      systemctl enable --now devlabmaster-sandbox-fw.service >/dev/null 2>&1 || true
+      success "Blocked cloud metadata IP (169.254.169.254) from ${SANDBOX_BRIDGE} (reboot-persistent via systemd)"
+    else
+      success "Blocked cloud metadata IP (169.254.169.254) from ${SANDBOX_BRIDGE}"
     fi
-    success "Blocked cloud metadata IP (169.254.169.254) from ${SANDBOX_BRIDGE}"
   else
     warn "iptables not available — skipped cloud metadata IP block rule"
   fi
@@ -402,6 +434,7 @@ BACKUP_S3_ENDPOINT=${BACKUP_S3_ENDPOINT}
 AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION}
 AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
 AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+ALERT_WEBHOOK_URL=${ALERT_WEBHOOK_URL}
 EOF
 chmod 600 "${ENV_FILE}"
 success "Configuration written to ${ENV_FILE} (permissions 600)"
@@ -514,7 +547,7 @@ CRON_LINE="0 2 * * * ${BACKUP_CMD} >> /var/log/devlabmaster-backup.log 2>&1 ${CR
 CLEANUP_TAG="# devlabmaster-weekly-docker-cleanup"
 CLEANUP_SCRIPT="${INSTALL_DIR}/scripts/ops/docker-cleanup.sh"
 chmod +x "${CLEANUP_SCRIPT}" 2>/dev/null || true
-CLEANUP_LINE="0 3 * * 0 ${CLEANUP_SCRIPT} >> /var/log/devlabmaster-docker-cleanup.log 2>&1 ${CLEANUP_TAG}"
+CLEANUP_LINE="0 3 * * 0 set -a && . ${ENV_FILE} && set +a && ${CLEANUP_SCRIPT} >> /var/log/devlabmaster-docker-cleanup.log 2>&1 ${CLEANUP_TAG}"
 (
   crontab -l 2>/dev/null | grep -v "${CRON_TAG}" | grep -v "${CLEANUP_TAG}" || true
   echo "${CRON_LINE}"

@@ -13,12 +13,13 @@ import { useSession } from "@/lib/auth-client"
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "")
 
 const TRACKS = [
-  { label: "Linux",      icon: Terminal,  color: "#22d3ee", desc: "Filesystem, processes, networking, permissions, scripting" },
-  { label: "Terraform",  icon: Layers,    color: "#c084fc", desc: "Infrastructure as Code — variables, modules, state, workspaces" },
-  { label: "Jenkins",    icon: Server,    color: "#f97316", desc: "CI/CD fundamentals — pipelines, plugins, jobs, access control" },
-  { label: "Docker",     icon: Container, color: "#38bdf8", desc: "Images, containers, Dockerfiles, volumes — via realistic simulator" },
-  { label: "Git",        icon: GitBranch, color: "#f87171", desc: "Commits, branches, merges, remotes, stash & reset" },
-  { label: "Kubernetes", icon: Box,       color: "#60a5fa", desc: "Pods, services, deployments — orchestrate containers with kubectl" },
+  { slug: "linux",      label: "Linux",      icon: Terminal,  color: "#22d3ee", desc: "Filesystem, processes, networking, permissions, scripting" },
+  { slug: "terraform",  label: "Terraform",  icon: Layers,    color: "#c084fc", desc: "Infrastructure as Code — variables, modules, state, workspaces" },
+  { slug: "jenkins",    label: "Jenkins",    icon: Server,    color: "#f97316", desc: "CI/CD fundamentals — GUI jobs, environment variables, workspaces, artifacts" },
+  { slug: "docker",     label: "Docker",     icon: Container, color: "#38bdf8", desc: "Images, containers, Dockerfiles, logs, and volumes in real Docker-in-Docker sandboxes" },
+  { slug: "git",        label: "Git",        icon: GitBranch, color: "#f87171", desc: "Commits, branches, merges, remotes, stash & reset" },
+  { slug: "kubernetes", label: "Kubernetes", icon: Box,       color: "#60a5fa", desc: "Pods, deployments, scaling, services, and troubleshooting with kubectl" },
+  { slug: "ansible",    label: "Ansible",    icon: Terminal,  color: "#EE0000", desc: "Inventories, ad-hoc commands, idempotent playbooks, Jinja2 templates, and handlers" },
 ]
 
 const FEATURES = [
@@ -36,7 +37,7 @@ const STATIC_STATS = [
 ]
 
 export default function About() {
-  useMeta("About DevLabMaster | Hands-On DevOps Training", "Learn how DevLabMaster helps engineers practise Linux, Docker, Terraform, Jenkins, Git, and Kubernetes with real browser-based terminal labs.")
+  useMeta("About DevLabMaster | Hands-On DevOps Training", "Learn how DevLabMaster helps engineers practise Linux, Docker, Terraform, Jenkins, Git, Kubernetes, and Ansible with real browser-based terminal labs.")
   const { data: session, isPending } = useSession()
   const { data: stats } = useQuery<{ labs: number; tracks: number }>({
     queryKey: ["stats"],
@@ -90,7 +91,7 @@ export default function About() {
 
           <p className="text-muted-foreground text-lg max-w-2xl mx-auto leading-relaxed">
             A self-hosted platform that drops you into real terminal environments to
-            practise Linux, Terraform, Jenkins, Docker, Git, and Kubernetes — no cloud
+            practise Linux, Terraform, Jenkins, Docker, Git, Kubernetes, and Ansible — no cloud
             account, no local setup, no multiple-choice questions.
           </p>
 
@@ -139,10 +140,11 @@ export default function About() {
         <section className="space-y-8">
           <SectionHeading>Lab Tracks</SectionHeading>
           <div className="space-y-3">
-            {TRACKS.map(({ label, icon: Icon, color, desc }) => (
-              <div
-                key={label}
-                className="flex items-center gap-5 p-4 rounded-xl bg-card border border-border/60 hover:border-border transition-colors"
+            {TRACKS.map(({ slug, label, icon: Icon, color, desc }) => (
+              <Link
+                key={slug}
+                href={`/tracks/${slug}`}
+                className="flex items-center gap-5 p-4 rounded-xl bg-card border border-border/60 hover:border-primary/40 transition-colors"
               >
                 <div
                   className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
@@ -154,7 +156,7 @@ export default function About() {
                   <p className="font-semibold text-foreground">{label}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">{desc}</p>
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
         </section>
@@ -220,6 +222,8 @@ export default function About() {
           <div className="flex items-center gap-6">
             <Link href="/about" className="hover:text-foreground transition-colors">About</Link>
             <Link href="/pricing" className="hover:text-foreground transition-colors">Pricing</Link>
+            <Link href="/terms" className="hover:text-foreground transition-colors">Terms</Link>
+            <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
           </div>
         </div>
       </footer>

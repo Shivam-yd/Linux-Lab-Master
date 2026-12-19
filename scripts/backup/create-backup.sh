@@ -5,7 +5,20 @@ BACKUP_DIR="${BACKUP_DIR:-backups/postgres}"
 LOCK_FILE="${BACKUP_LOCK_FILE:-${BACKUP_DIR}/.backup.lock}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-die() { echo "backup: $*" >&2; exit 1; }
+send_alert() {
+  local msg="$1"
+  [[ -n "${ALERT_WEBHOOK_URL:-}" ]] || return 0
+  command -v curl >/dev/null 2>&1 || return 0
+  local payload
+  payload="$(printf '{"text":"[DevLabMaster Backup] %s","content":"[DevLabMaster Backup] %s"}' "${msg//\"/\'}" "${msg//\"/\'}")"
+  curl -fsS --max-time 10 -H "Content-Type: application/json" -d "$payload" "$ALERT_WEBHOOK_URL" >/dev/null 2>&1 || true
+}
+
+die() {
+  echo "backup: $*" >&2
+  send_alert "Backup failed: $*"
+  exit 1
+}
 
 source "${SCRIPT_DIR}/postgres-tools.sh"
 pg_dump_bin="$(postgres_tool pg_dump)" || die "PostgreSQL ${PG_MAJOR} pg_dump is required"
@@ -23,6 +36,7 @@ timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 final="${BACKUP_DIR}/devlabmaster-${timestamp}.dump"
 temporary="${final}.tmp"
 temporary_checksum="${temporary}.sha256"
+trap 'send_alert "Backup command failed at line ${LINENO}"' ERR
 trap 'rm -f "$temporary" "$temporary_checksum"' EXIT
 
 echo "Creating PostgreSQL backup: ${final}"
