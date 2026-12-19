@@ -1,0 +1,120 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# Jenkins Lab: Built-In Environment Variables (GUI)
+# Real Jenkins LTS instance — student interacts via the embedded UI tab.
+# ──────────────────────────────────────────────────────────────────────────────
+
+id: "jenkins-gui-env-vars"
+title: "Jenkins Built-In Environment Variables (GUI)"
+track: "jenkins"
+level: 1
+category: "Jenkins Fundamentals"
+difficulty: "beginner"
+summary: "Use Jenkins' built-in runtime variables (JOB_NAME, BUILD_NUMBER, and WORKSPACE) inside a Freestyle shell build step and inspect the resolved values in Console Output."
+estimatedMinutes: 20
+order: 600
+
+objectives:
+  - "Create a Freestyle project named env-inspector in Jenkins"
+  - "Reference Jenkins built-in environment variables in an Execute shell step"
+  - "Run a build and confirm resolved JOB_NAME and BUILD_NUMBER values in Console Output"
+
+instructions: |
+  ## Jenkins Built-In Environment Variables (GUI)
+
+  **Scenario**
+  Real CI jobs never hardcode build numbers or workspace paths. Jenkins injects
+  built-in environment variables such as `JOB_NAME`, `BUILD_NUMBER`, and
+  `WORKSPACE` into every build. Create a job that logs a structured build
+  summary using those variables.
+
+  **What You'll Deliver**
+  - A Freestyle project named exactly `env-inspector`
+  - An **Execute shell** build step containing:
+    `echo "JOB=$JOB_NAME BUILD=$BUILD_NUMBER WS=$WORKSPACE"`
+  - At least one successful build whose Console Output shows the resolved
+    `JOB=env-inspector BUILD=1` output
+
+  > ⏳ **Jenkins takes 60–90 seconds to boot.** Click the **UI** tab and wait for
+  > the login page to load automatically.
+
+  **Credentials**
+  - Username: `admin`
+  - Password: `admin`
+
+  ## Steps
+
+  1. Click the **UI** tab and log in with `admin` / `admin`.
+  2. Click **New Item**, enter `env-inspector`, choose **Freestyle project**,
+     and click **OK**.
+  3. Scroll to **Build Steps**, click **Add build step** → **Execute shell**.
+  4. In the command box enter exactly:
+     `echo "JOB=$JOB_NAME BUILD=$BUILD_NUMBER WS=$WORKSPACE"`
+  5. Click **Save**, then click **Build Now**.
+  6. Wait for the build ball to turn blue. Open the build number, click
+     **Console Output**, and confirm it prints `JOB=env-inspector BUILD=1`
+     followed by the workspace path.
+  7. Click **Verify Objectives**.
+
+tasks:
+  - id: "create-job"
+    description: "Create a freestyle project named exactly 'env-inspector'"
+  - id: "add-env-step"
+    description: "Add an Execute shell build step referencing JOB_NAME, BUILD_NUMBER, and WORKSPACE"
+  - id: "run-build"
+    description: "Run at least one successful build and confirm resolved variables in Console Output"
+
+image: "jenkins/jenkins:lts-jdk17"
+useImageCmd: true
+shell: "bash"
+env:
+  - "JENKINS_OPTS=--prefix=/jenkins"
+  - "JAVA_OPTS=-Djenkins.install.runSetupWizard=false"
+ports:
+  - 8080
+uiPath: "/jenkins/"
+terminals:
+  - name: "Terminal"
+    user: "root"
+    cwd: "/root"
+
+setupScript: |
+  # Jenkins is a service image. The platform injects the admin bootstrap
+  # before starting the image command; this field is retained for schema
+  # compatibility and is intentionally not used for service initialization.
+
+verifyScript: |
+  CONFIG="/var/jenkins_home/jobs/env-inspector/config.xml"
+
+  # CHECK: create-job
+  if [ -f "$CONFIG" ]; then
+    echo "CHECK:create-job:PASS:env-inspector job found"
+  else
+    echo "CHECK:create-job:FAIL:No job named 'env-inspector' — create a Freestyle project with that exact name"
+  fi
+
+  # CHECK: add-env-step
+  if [ -f "$CONFIG" ] \
+     && grep -q '\$JOB_NAME' "$CONFIG" 2>/dev/null \
+     && grep -q '\$BUILD_NUMBER' "$CONFIG" 2>/dev/null \
+     && grep -q '\$WORKSPACE' "$CONFIG" 2>/dev/null; then
+    echo "CHECK:add-env-step:PASS:Execute shell step references JOB_NAME, BUILD_NUMBER, and WORKSPACE"
+  else
+    echo 'CHECK:add-env-step:FAIL:Add an Execute shell step with: echo "JOB=$JOB_NAME BUILD=$BUILD_NUMBER WS=$WORKSPACE"'
+  fi
+
+  # CHECK: run-build
+  if find /var/jenkins_home/jobs/env-inspector/builds -name "build.xml" 2>/dev/null \
+       | xargs grep -l "<result>SUCCESS</result>" 2>/dev/null \
+       | grep -q . && \
+     find /var/jenkins_home/jobs/env-inspector/builds -name "log" -type f 2>/dev/null \
+       | xargs grep -lE "JOB=env-inspector BUILD=[0-9]+ WS=/" 2>/dev/null \
+       | grep -q .; then
+    echo "CHECK:run-build:PASS:Successful build with resolved JOB_NAME, BUILD_NUMBER, and WORKSPACE in Console Output"
+  else
+    echo "CHECK:run-build:FAIL:Click Build Now, wait for the blue ball, and confirm Console Output shows JOB=env-inspector BUILD=1 WS=..."
+  fi
+
+hints:
+  - "Jenkins injects JOB_NAME, BUILD_NUMBER, and WORKSPACE automatically — you do not need to declare them as parameters."
+  - "Use double quotes in echo \"JOB=$JOB_NAME BUILD=$BUILD_NUMBER WS=$WORKSPACE\" so the shell expands the variables."
+  - "After saving, click Build Now and inspect Console Output to see the expanded values."

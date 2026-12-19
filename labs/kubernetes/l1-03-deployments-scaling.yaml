@@ -1,0 +1,260 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# Kubernetes Lab: Deployments and Scaling
+# Supports an attached live cluster (via kubeconfig) or falls back honestly
+# to teaching-mode simulation when no cluster is configured.
+# ──────────────────────────────────────────────────────────────────────────────
+
+id: "kubernetes-deployments-scaling"
+title: "Kubernetes Deployments: Rollouts and Scaling"
+track: "kubernetes"
+level: 1
+category: "Kubernetes Fundamentals"
+difficulty: "beginner"
+summary: "Create a Kubernetes Deployment manifest with 3 replicas, apply it, scale it up to 5 replicas, and record the rollout status."
+estimatedMinutes: 25
+order: 300
+
+objectives:
+  - "Write a valid apps/v1 Deployment manifest with selector and pod template"
+  - "Apply the Deployment and verify desired vs ready replicas"
+  - "Scale a Deployment to 5 replicas using kubectl scale"
+
+instructions: |
+  ## Kubernetes Deployments: Rollouts and Scaling
+
+  > **Cluster mode note:** If this server is connected to a live Kubernetes
+  > cluster, your commands run against an isolated namespace. Otherwise, this
+  > sandbox uses a teaching-mode `kubectl` simulator so you can practice
+  > manifests and lifecycle commands without a cluster.
+
+  **Scenario**
+  Traffic to the API tier is climbing ahead of a product launch. Rather than
+  running bare Pods, you need a `Deployment` named `api-deploy` starting with
+  `3` replicas of `nginx:alpine`, then scale it to `5` replicas and verify the
+  rollout status.
+
+  **What You'll Deliver**
+  - `/root/api-deploy.yaml` — `apps/v1` Deployment named `api-deploy` with
+    `replicas: 3`, label `app: api`, image `nginx:alpine`, applied to the cluster
+  - `api-deploy` scaled to `5` replicas via `kubectl scale`
+  - `/root/rollout-status.txt` containing the output of
+    `kubectl rollout status deployment/api-deploy`
+
+  ## Steps
+
+  1. Write `/root/api-deploy.yaml`:
+
+     ```
+     cat > /root/api-deploy.yaml <<'EOF'
+     apiVersion: apps/v1
+     kind: Deployment
+     metadata:
+       name: api-deploy
+       labels:
+         app: api
+     spec:
+       replicas: 3
+       selector:
+         matchLabels:
+           app: api
+       template:
+         metadata:
+           labels:
+             app: api
+         spec:
+           containers:
+             - name: api
+               image: nginx:alpine
+               ports:
+                 - containerPort: 80
+     EOF
+     ```
+  2. Apply the Deployment and inspect it:
+     `kubectl apply -f /root/api-deploy.yaml && kubectl get deployments`
+  3. Scale the Deployment to 5 replicas:
+     `kubectl scale deployment/api-deploy --replicas=5 && kubectl get deployments`
+  4. Save the rollout status:
+     `kubectl rollout status deployment/api-deploy > /root/rollout-status.txt && cat /root/rollout-status.txt`
+
+tasks:
+  - id: "write-deployment-manifest"
+    description: "Create /root/api-deploy.yaml as an apps/v1 Deployment named api-deploy with replicas: 3 and image nginx:alpine"
+  - id: "apply-deployment"
+    description: "Apply /root/api-deploy.yaml with kubectl apply -f"
+  - id: "scale-deployment"
+    description: "Scale api-deploy to 5 replicas using kubectl scale"
+  - id: "record-rollout-status"
+    description: "Save kubectl rollout status deployment/api-deploy output to /root/rollout-status.txt"
+
+image: "alpine/k8s:1.30.2"
+shell: "sh"
+terminals:
+  - name: "Terminal"
+    user: "root"
+    cwd: "/root"
+
+setupScript: |
+  set -e
+  # Optional live-cluster mode: if a real kubeconfig is mounted and reachable,
+  # use the real /usr/bin/kubectl inside a dedicated namespace instead of the simulator.
+  if /usr/bin/kubectl cluster-info >/dev/null 2>&1; then
+    NS="lab-k8s-deploy-$$"
+    /usr/bin/kubectl create namespace "$NS" >/dev/null 2>&1 || true
+    /usr/bin/kubectl config set-context --current --namespace="$NS" >/dev/null 2>&1 || true
+    echo "live" > /tmp/k8s-mode
+    exit 0
+  fi
+
+  echo "simulated" > /tmp/k8s-mode
+  mkdir -p /tmp/k8s/deployments /tmp/k8s/replicas
+  cat > /usr/local/bin/kubectl << 'KUBECTL_SIM'
+  #!/bin/sh
+  # Teaching-mode kubectl simulator (used only when no live Kubernetes cluster is configured).
+  DEP_DIR=/tmp/k8s/deployments
+  REP_DIR=/tmp/k8s/replicas
+  mkdir -p "$DEP_DIR" "$REP_DIR"
+
+  case "$1" in
+    apply)
+      shift
+      FILE=""
+      PREV=""
+      for arg in "$@"; do
+        if [ "$PREV" = "-f" ] || [ "$PREV" = "--filename" ]; then FILE="$arg"; fi
+        PREV="$arg"
+      done
+      if [ -z "$FILE" ] || [ ! -f "$FILE" ]; then
+        printf 'error: the path "%s" does not exist\n' "$FILE" >&2
+        exit 1
+      fi
+      KIND=$(grep -m1 '^kind:' "$FILE" | awk '{print tolower($2)}')
+      NAME=$(awk '/^metadata:/{m=1} m && /^  name:/{print $2; exit}' "$FILE")
+      REPS=$(awk '/^  replicas:/{print $2; exit}' "$FILE")
+      [ -z "$REPS" ] && REPS=1
+      if [ -z "$NAME" ]; then
+        echo "error: manifest is missing metadata.name" >&2
+        exit 1
+      fi
+      cp "$FILE" "$DEP_DIR/$NAME.yaml"
+      echo "$REPS" > "$REP_DIR/$NAME"
+      printf '%s.apps/%s configured\n' "$KIND" "$NAME"
+      ;;
+    get)
+      shift
+      case "$1" in
+        deployments|deployment|deploy)
+          printf '%-24s %-10s %-10s %-10s\n' "NAME" "READY" "UP-TO-DATE" "AVAILABLE"
+          found=0
+          for f in "$DEP_DIR"/*.yaml; do
+            [ -f "$f" ] || continue
+            found=1
+            n=$(basename "$f" .yaml)
+            r=$(cat "$REP_DIR/$n" 2>/dev/null || echo 1)
+            printf '%-24s %-10s %-10s %-10s\n' "$n" "$r/$r" "$r" "$r"
+          done
+          [ "$found" = "0" ] && echo "No resources found in default namespace."
+          ;;
+        *)
+          exec /usr/bin/kubectl "$@"
+          ;;
+      esac
+      ;;
+    scale)
+      shift
+      TARGET=""
+      REPS=""
+      for arg in "$@"; do
+        case "$arg" in
+          --replicas=*) REPS="${arg#--replicas=}" ;;
+          deployment/*|deployments/*|deploy/*) TARGET="${arg#*/}" ;;
+          deployment|deployments|deploy) ;;
+          *) [ -z "$TARGET" ] && TARGET="$arg" ;;
+        esac
+      done
+      if [ -z "$TARGET" ] || [ ! -f "$DEP_DIR/$TARGET.yaml" ]; then
+        printf 'Error from server (NotFound): deployments.apps "%s" not found\n' "$TARGET" >&2
+        exit 1
+      fi
+      if [ -z "$REPS" ]; then
+        echo "error: --replicas is required" >&2
+        exit 1
+      fi
+      echo "$REPS" > "$REP_DIR/$TARGET"
+      printf 'deployment.apps/%s scaled\n' "$TARGET"
+      ;;
+    rollout)
+      shift
+      if [ "$1" = "status" ]; then
+        shift
+        TARGET="${1#*/}"
+        if [ -f "$DEP_DIR/$TARGET.yaml" ]; then
+          printf 'deployment "%s" successfully rolled out\n' "$TARGET"
+        else
+          printf 'Error from server (NotFound): deployments.apps "%s" not found\n' "$TARGET" >&2
+          exit 1
+        fi
+      else
+        exec /usr/bin/kubectl "$@"
+      fi
+      ;;
+    *)
+      exec /usr/bin/kubectl "$@"
+      ;;
+  esac
+  KUBECTL_SIM
+  chmod +x /usr/local/bin/kubectl
+
+verifyScript: |
+  MODE="$(cat /tmp/k8s-mode 2>/dev/null || echo simulated)"
+
+  # CHECK: write-deployment-manifest
+  if [ -f /root/api-deploy.yaml ] \
+     && grep -q 'apiVersion: apps/v1' /root/api-deploy.yaml \
+     && grep -q 'kind: Deployment' /root/api-deploy.yaml \
+     && grep -q 'name: api-deploy' /root/api-deploy.yaml \
+     && grep -q 'replicas: 3' /root/api-deploy.yaml \
+     && grep -q 'nginx:alpine' /root/api-deploy.yaml; then
+    echo "CHECK:write-deployment-manifest:PASS:/root/api-deploy.yaml is a valid apps/v1 Deployment manifest"
+  else
+    echo "CHECK:write-deployment-manifest:FAIL:Create /root/api-deploy.yaml with apiVersion: apps/v1, kind: Deployment, name: api-deploy, replicas: 3, image: nginx:alpine"
+  fi
+
+  # CHECK: apply-deployment
+  if [ "$MODE" = "live" ]; then
+    if /usr/bin/kubectl get deployment api-deploy >/dev/null 2>&1; then
+      echo "CHECK:apply-deployment:PASS:Deployment api-deploy exists in live Kubernetes cluster"
+    else
+      echo "CHECK:apply-deployment:FAIL:Apply /root/api-deploy.yaml with kubectl apply -f /root/api-deploy.yaml"
+    fi
+  else
+    if [ -f /tmp/k8s/deployments/api-deploy.yaml ]; then
+      echo "CHECK:apply-deployment:PASS:Deployment api-deploy applied"
+    else
+      echo "CHECK:apply-deployment:FAIL:Run: kubectl apply -f /root/api-deploy.yaml"
+    fi
+  fi
+
+  # CHECK: scale-deployment
+  if [ "$MODE" = "live" ]; then
+    REPS="$(/usr/bin/kubectl get deployment api-deploy -o jsonpath='{.spec.replicas}' 2>/dev/null || echo 0)"
+  else
+    REPS="$(cat /tmp/k8s/replicas/api-deploy 2>/dev/null || echo 0)"
+  fi
+  if [ "$REPS" = "5" ]; then
+    echo "CHECK:scale-deployment:PASS:api-deploy scaled to 5 replicas"
+  else
+    echo "CHECK:scale-deployment:FAIL:Scale api-deploy to 5 replicas: kubectl scale deployment/api-deploy --replicas=5"
+  fi
+
+  # CHECK: record-rollout-status
+  if [ -f /root/rollout-status.txt ] && grep -qi 'successfully rolled out' /root/rollout-status.txt; then
+    echo "CHECK:record-rollout-status:PASS:Rollout status recorded in /root/rollout-status.txt"
+  else
+    echo "CHECK:record-rollout-status:FAIL:Run: kubectl rollout status deployment/api-deploy > /root/rollout-status.txt"
+  fi
+
+hints:
+  - "Deployments use apiVersion: apps/v1 (not v1)."
+  - "The spec.selector.matchLabels must match spec.template.metadata.labels."
+  - "Scale with: kubectl scale deployment/api-deploy --replicas=5"
+  - "Save rollout status with: kubectl rollout status deployment/api-deploy > /root/rollout-status.txt"

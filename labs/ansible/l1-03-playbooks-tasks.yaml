@@ -1,0 +1,158 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# Ansible Lab: Multi-Task Playbooks and Idempotency
+# ──────────────────────────────────────────────────────────────────────────────
+
+id: "ansible-playbooks-tasks"
+title: "Ansible Playbooks: Multi-Task Provisioning and Idempotency"
+track: "ansible"
+level: 1
+category: "Ansible Fundamentals"
+difficulty: "beginner"
+summary: "Write an idempotent multi-task playbook using file, copy, and lineinfile modules, then prove that a second run makes zero unnecessary changes."
+estimatedMinutes: 25
+order: 300
+
+objectives:
+  - "Structure a multi-task playbook using file, copy, and lineinfile modules"
+  - "Manage file permissions and directory state declaratively"
+  - "Verify idempotency by re-running the playbook and checking changed=0"
+
+instructions: |
+  ## Multi-Task Provisioning and Idempotency
+
+  **Scenario**
+  Your operations team requires every automation playbook to be **idempotent**
+  — running it twice in a row must leave the system in the exact same state
+  with `changed=0` on the second run. Build a playbook `/root/work/setup-service.yml`
+  that prepares `/opt/service/` with directories, an executable health-check
+  script, and a managed configuration line.
+
+  **What You'll Deliver**
+  - `/root/work/setup-service.yml` managing directories, script permissions, and config lines
+  - `/opt/service/bin/healthcheck.sh` with executable permissions (`0755`)
+  - `/opt/service/conf/service.ini` containing `LOG_LEVEL=info` (managed by `lineinfile`)
+  - `/root/work/second-run.txt` capturing the output of a second `ansible-playbook` run showing `changed=0`
+
+  ## Steps
+
+  1. Create `/root/work/setup-service.yml`:
+
+     ```
+     cat > /root/work/setup-service.yml << 'EOF'
+     ---
+     - name: Setup application service layout
+       hosts: appservers
+       gather_facts: false
+       tasks:
+         - name: Create service directories
+           file:
+             path: "{{ item }}"
+             state: directory
+             mode: "0755"
+           loop:
+             - /opt/service/bin
+             - /opt/service/conf
+
+         - name: Deploy executable healthcheck script
+           copy:
+             dest: /opt/service/bin/healthcheck.sh
+             mode: "0755"
+             content: |
+               #!/bin/sh
+               echo "OK"
+
+         - name: Ensure service.ini exists
+           file:
+             path: /opt/service/conf/service.ini
+             state: touch
+             modification_time: preserve
+             access_time: preserve
+
+         - name: Configure LOG_LEVEL in service.ini
+           lineinfile:
+             path: /opt/service/conf/service.ini
+             regexp: '^LOG_LEVEL='
+             line: 'LOG_LEVEL=info'
+     EOF
+     ```
+  2. Run the playbook the first time:
+     `ansible-playbook /root/work/setup-service.yml`
+  3. Run it a second time and capture the recap to prove idempotency:
+     `ansible-playbook /root/work/setup-service.yml > /root/work/second-run.txt`
+  4. Inspect `/root/work/second-run.txt` and confirm `changed=0`.
+
+tasks:
+  - id: "write_playbook"
+    description: "Write /root/work/setup-service.yml using file, copy, and lineinfile modules"
+  - id: "deploy_healthcheck"
+    description: "Run the playbook to create executable /opt/service/bin/healthcheck.sh"
+  - id: "configure_ini"
+    description: "Ensure /opt/service/conf/service.ini contains LOG_LEVEL=info"
+  - id: "verify_idempotency"
+    description: "Re-run the playbook and save the output showing changed=0 to /root/work/second-run.txt"
+
+image: "cytopia/ansible:latest"
+entrypoint: ["sleep", "infinity"]
+shell: "sh"
+terminals:
+  - name: "Terminal"
+    user: "root"
+    cwd: "/root/work"
+
+setupScript: |
+  set -e
+  test -x /opt/venv/bin/ansible
+  mkdir -p /etc/profile.d /root/work
+  echo 'export PATH="/opt/venv/bin:$PATH"' > /etc/profile.d/ansible.sh
+
+  cat > /root/work/inventory.ini << 'EOF'
+  [appservers]
+  localhost ansible_connection=local
+  EOF
+
+  cat > /root/work/ansible.cfg << 'EOF'
+  [defaults]
+  inventory            = /root/work/inventory.ini
+  host_key_checking    = False
+  deprecation_warnings = False
+  retry_files_enabled  = False
+  EOF
+
+verifyScript: |
+  # CHECK: write_playbook
+  if [ -f /root/work/setup-service.yml ] \
+     && grep -q 'lineinfile:' /root/work/setup-service.yml \
+     && grep -q 'copy:' /root/work/setup-service.yml; then
+    echo "CHECK:write_playbook:PASS:setup-service.yml contains copy and lineinfile tasks"
+  else
+    echo "CHECK:write_playbook:FAIL:Write /root/work/setup-service.yml with file, copy, and lineinfile tasks"
+  fi
+
+  # CHECK: deploy_healthcheck
+  if [ -x /opt/service/bin/healthcheck.sh ] && grep -q 'OK' /opt/service/bin/healthcheck.sh; then
+    echo "CHECK:deploy_healthcheck:PASS:/opt/service/bin/healthcheck.sh exists and is executable"
+  else
+    echo "CHECK:deploy_healthcheck:FAIL:Run setup-service.yml to deploy executable /opt/service/bin/healthcheck.sh"
+  fi
+
+  # CHECK: configure_ini
+  if [ -f /opt/service/conf/service.ini ] && grep -q '^LOG_LEVEL=info$' /opt/service/conf/service.ini; then
+    echo "CHECK:configure_ini:PASS:/opt/service/conf/service.ini contains LOG_LEVEL=info"
+  else
+    echo "CHECK:configure_ini:FAIL:/opt/service/conf/service.ini missing or does not contain LOG_LEVEL=info"
+  fi
+
+  # CHECK: verify_idempotency
+  if [ -f /root/work/second-run.txt ] \
+     && grep -q 'changed=0' /root/work/second-run.txt \
+     && grep -q 'failed=0' /root/work/second-run.txt; then
+    echo "CHECK:verify_idempotency:PASS:Second playbook run completed with changed=0 and failed=0"
+  else
+    echo "CHECK:verify_idempotency:FAIL:Re-run ansible-playbook /root/work/setup-service.yml > /root/work/second-run.txt and ensure changed=0"
+  fi
+
+hints:
+  - "Avoid state: touch without modification_time: preserve and access_time: preserve — otherwise touch reports changed=1 on every run."
+  - "Alternatively, lineinfile supports create: true so you don't even need a separate touch task."
+  - "Set mode: \"0755\" (quoted as a string in YAML) so healthcheck.sh is executable."
+  - "Run the playbook once to apply changes, then run it again redirecting stdout to /root/work/second-run.txt."

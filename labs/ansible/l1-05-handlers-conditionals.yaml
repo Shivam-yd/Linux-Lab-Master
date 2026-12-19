@@ -1,0 +1,147 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# Ansible Lab: Handlers and Conditionals
+# ──────────────────────────────────────────────────────────────────────────────
+
+id: "ansible-handlers-conditionals"
+title: "Ansible Handlers and Conditionals"
+track: "ansible"
+level: 1
+category: "Ansible Fundamentals"
+difficulty: "beginner"
+summary: "Trigger reload actions only when configuration changes using notify and handlers, and gate environment-specific tasks with when conditionals."
+estimatedMinutes: 25
+order: 500
+
+objectives:
+  - "Attach a notify trigger to a configuration task"
+  - "Define a handler that runs only when notified"
+  - "Use a when conditional to skip non-matching tasks cleanly"
+
+instructions: |
+  ## Handlers and Conditionals
+
+  **Scenario**
+  Restarting a service on every playbook run causes avoidable downtime. Ansible
+  **handlers** only run when a task reports a change and triggers `notify:`.
+  Meanwhile, `when:` conditionals let you skip debug tasks in production.
+
+  **What You'll Deliver**
+  - `/root/work/deploy-with-handlers.yml` with `vars:` (`deploy_env: production`),
+    a config task using `notify: Reload proxy`, a `when:` conditional task that
+    only runs when `deploy_env == "staging"`, and a `handlers:` block
+  - `/etc/proxy/proxy.conf` containing `UPSTREAM=127.0.0.1:8080`
+  - `/var/run/proxy-reloaded.flag` created by the `Reload proxy` handler
+  - `/etc/proxy/debug.conf` must **not** exist (skipped because `deploy_env` is `production`)
+
+  ## Steps
+
+  1. Create `/root/work/deploy-with-handlers.yml`:
+
+     ```
+     cat > /root/work/deploy-with-handlers.yml << 'EOF'
+     ---
+     - name: Deploy proxy configuration with handlers
+       hosts: proxies
+       gather_facts: false
+       vars:
+         deploy_env: production
+       tasks:
+         - name: Update proxy configuration
+           copy:
+             dest: /etc/proxy/proxy.conf
+             content: "UPSTREAM=127.0.0.1:8080\n"
+           notify: Reload proxy
+
+         - name: Enable staging debug config
+           copy:
+             dest: /etc/proxy/debug.conf
+             content: "DEBUG=true\n"
+           when: deploy_env == "staging"
+
+       handlers:
+         - name: Reload proxy
+           copy:
+             dest: /var/run/proxy-reloaded.flag
+             content: "reloaded\n"
+     EOF
+     ```
+  2. Run the playbook:
+     `ansible-playbook /root/work/deploy-with-handlers.yml`
+  3. Confirm the handler ran and the staging task was skipped:
+     `cat /etc/proxy/proxy.conf /var/run/proxy-reloaded.flag && ls -la /etc/proxy/`
+
+tasks:
+  - id: "write_handlers_playbook"
+    description: "Write /root/work/deploy-with-handlers.yml with notify:, handlers:, and when:"
+  - id: "update_proxy_conf"
+    description: "Deploy /etc/proxy/proxy.conf containing UPSTREAM=127.0.0.1:8080"
+  - id: "trigger_reload_handler"
+    description: "Run the playbook so the Reload proxy handler creates /var/run/proxy-reloaded.flag"
+  - id: "skip_staging_debug"
+    description: "Ensure /etc/proxy/debug.conf is not created when deploy_env is production"
+
+image: "cytopia/ansible:latest"
+entrypoint: ["sleep", "infinity"]
+shell: "sh"
+terminals:
+  - name: "Terminal"
+    user: "root"
+    cwd: "/root/work"
+
+setupScript: |
+  set -e
+  test -x /opt/venv/bin/ansible
+  mkdir -p /etc/profile.d /root/work /etc/proxy /var/run
+  echo 'export PATH="/opt/venv/bin:$PATH"' > /etc/profile.d/ansible.sh
+
+  cat > /root/work/inventory.ini << 'EOF'
+  [proxies]
+  localhost ansible_connection=local
+  EOF
+
+  cat > /root/work/ansible.cfg << 'EOF'
+  [defaults]
+  inventory            = /root/work/inventory.ini
+  host_key_checking    = False
+  deprecation_warnings = False
+  retry_files_enabled  = False
+  EOF
+
+verifyScript: |
+  # CHECK: write_handlers_playbook
+  if [ -f /root/work/deploy-with-handlers.yml ] \
+     && grep -q 'notify:' /root/work/deploy-with-handlers.yml \
+     && grep -q 'handlers:' /root/work/deploy-with-handlers.yml \
+     && grep -q 'when:' /root/work/deploy-with-handlers.yml; then
+    echo "CHECK:write_handlers_playbook:PASS:Playbook defines notify, handlers, and when conditional"
+  else
+    echo "CHECK:write_handlers_playbook:FAIL:Write /root/work/deploy-with-handlers.yml with notify:, handlers:, and when:"
+  fi
+
+  # CHECK: update_proxy_conf
+  if [ -f /etc/proxy/proxy.conf ] && grep -q 'UPSTREAM=127.0.0.1:8080' /etc/proxy/proxy.conf; then
+    echo "CHECK:update_proxy_conf:PASS:/etc/proxy/proxy.conf contains UPSTREAM=127.0.0.1:8080"
+  else
+    echo "CHECK:update_proxy_conf:FAIL:/etc/proxy/proxy.conf missing or does not contain UPSTREAM=127.0.0.1:8080"
+  fi
+
+  # CHECK: trigger_reload_handler
+  if [ -f /var/run/proxy-reloaded.flag ] && grep -q 'reloaded' /var/run/proxy-reloaded.flag; then
+    echo "CHECK:trigger_reload_handler:PASS:Reload proxy handler executed and created /var/run/proxy-reloaded.flag"
+  else
+    echo "CHECK:trigger_reload_handler:FAIL:Handler did not create /var/run/proxy-reloaded.flag — check notify name matches handler name"
+  fi
+
+  # CHECK: skip_staging_debug
+  if [ -f /root/work/deploy-with-handlers.yml ] \
+     && grep -q 'debug.conf' /root/work/deploy-with-handlers.yml \
+     && [ ! -f /etc/proxy/debug.conf ]; then
+    echo "CHECK:skip_staging_debug:PASS:Staging debug task was defined and skipped in production"
+  else
+    echo "CHECK:skip_staging_debug:FAIL:Include the staging debug.conf task gated by when: deploy_env == \"staging\" so /etc/proxy/debug.conf is not created"
+  fi
+
+hints:
+  - "The string after notify: must match the handler's exact name: field."
+  - "Handlers run once at the end of a play, and only if at least one notifying task changed state."
+  - "In when: expressions, do not wrap variables in {{ }} — write when: deploy_env == \"staging\"."

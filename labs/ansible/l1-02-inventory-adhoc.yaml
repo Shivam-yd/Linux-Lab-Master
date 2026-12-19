@@ -1,0 +1,142 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# Ansible Lab: Inventories, Host Groups, and Ad-Hoc Commands
+# ──────────────────────────────────────────────────────────────────────────────
+
+id: "ansible-inventory-adhoc"
+title: "Ansible Inventories, Groups, and Ad-Hoc Commands"
+track: "ansible"
+level: 1
+category: "Ansible Fundamentals"
+difficulty: "beginner"
+summary: "Organize managed hosts into groups with host variables, inspect the inventory graph, and run targeted ad-hoc modules against specific groups."
+estimatedMinutes: 25
+order: 200
+
+objectives:
+  - "Define multiple host groups and group variables in an INI inventory"
+  - "Inspect parsed inventory structure with ansible-inventory"
+  - "Target specific groups with ad-hoc file and lineinfile modules"
+
+instructions: |
+  ## Inventories, Groups, and Ad-Hoc Commands
+
+  **Scenario**
+  Your infrastructure is growing beyond a single server group. Before writing
+  playbooks, you need a clean INI inventory that separates `webservers` and
+  `dbservers`, defines a parent `production` group containing both, and lets
+  you run targeted ad-hoc commands safely.
+
+  **What You'll Deliver**
+  - `/root/work/inventory.ini` with `[webservers]`, `[dbservers]`, and
+    `[production:children]` groups (both using `ansible_connection=local`)
+  - `/root/work/inventory-graph.txt` containing the output of
+    `ansible-inventory --graph`
+  - `/opt/db/backup.conf` created via an ad-hoc command targeting `dbservers`,
+    containing `RETENTION_DAYS=14`
+  - `/opt/web/status.txt` created via an ad-hoc command targeting `webservers`,
+    containing `WEB_READY=true`
+
+  ## Steps
+
+  1. Create `/root/work/inventory.ini` with `webservers`, `dbservers`, and a
+     `production` parent group:
+
+     ```
+     cat > /root/work/inventory.ini << 'EOF'
+     [webservers]
+     web1 ansible_host=127.0.0.1 ansible_connection=local
+
+     [dbservers]
+     db1 ansible_host=127.0.0.1 ansible_connection=local
+
+     [production:children]
+     webservers
+     dbservers
+     EOF
+     ```
+  2. Export the inventory graph:
+     `ansible-inventory --graph > /root/work/inventory-graph.txt`
+  3. Create `/opt/db/backup.conf` by targeting only `dbservers`:
+     `ansible dbservers -m copy -a "content='RETENTION_DAYS=14\n' dest=/opt/db/backup.conf"`
+  4. Create `/opt/web/status.txt` by targeting only `webservers`:
+     `ansible webservers -m copy -a "content='WEB_READY=true\n' dest=/opt/web/status.txt"`
+  5. Verify with `cat /root/work/inventory-graph.txt /opt/db/backup.conf /opt/web/status.txt`
+
+tasks:
+  - id: "configure_inventory"
+    description: "Define webservers, dbservers, and production:children in /root/work/inventory.ini"
+  - id: "export_graph"
+    description: "Run ansible-inventory --graph and save output to /root/work/inventory-graph.txt"
+  - id: "adhoc_db_config"
+    description: "Use an ad-hoc command on dbservers to create /opt/db/backup.conf with RETENTION_DAYS=14"
+  - id: "adhoc_web_status"
+    description: "Use an ad-hoc command on webservers to create /opt/web/status.txt with WEB_READY=true"
+
+image: "cytopia/ansible:latest"
+entrypoint: ["sleep", "infinity"]
+shell: "sh"
+terminals:
+  - name: "Terminal"
+    user: "root"
+    cwd: "/root/work"
+
+setupScript: |
+  set -e
+  test -x /opt/venv/bin/ansible
+  mkdir -p /etc/profile.d /root/work /opt/db /opt/web
+  echo 'export PATH="/opt/venv/bin:$PATH"' > /etc/profile.d/ansible.sh
+
+  cat > /root/work/ansible.cfg << 'EOF'
+  [defaults]
+  inventory            = /root/work/inventory.ini
+  host_key_checking    = False
+  deprecation_warnings = False
+  retry_files_enabled  = False
+  EOF
+
+  cat > /root/work/inventory.ini << 'EOF'
+  # Add your [webservers], [dbservers], and [production:children] groups here
+  EOF
+
+verifyScript: |
+  export PATH="/opt/venv/bin:$PATH"
+
+  # CHECK: configure_inventory
+  if [ -f /root/work/inventory.ini ] \
+     && grep -q '^\[webservers\]' /root/work/inventory.ini \
+     && grep -q '^\[dbservers\]' /root/work/inventory.ini \
+     && grep -q '^\[production:children\]' /root/work/inventory.ini; then
+    echo "CHECK:configure_inventory:PASS:inventory.ini defines webservers, dbservers, and production:children"
+  else
+    echo "CHECK:configure_inventory:FAIL:Define [webservers], [dbservers], and [production:children] in /root/work/inventory.ini"
+  fi
+
+  # CHECK: export_graph
+  if [ -f /root/work/inventory-graph.txt ] \
+     && grep -q '@production' /root/work/inventory-graph.txt \
+     && grep -q '@webservers' /root/work/inventory-graph.txt \
+     && grep -q '@dbservers' /root/work/inventory-graph.txt; then
+    echo "CHECK:export_graph:PASS:inventory-graph.txt shows production, webservers, and dbservers"
+  else
+    echo "CHECK:export_graph:FAIL:Run: ansible-inventory --graph > /root/work/inventory-graph.txt"
+  fi
+
+  # CHECK: adhoc_db_config
+  if [ -f /opt/db/backup.conf ] && grep -q 'RETENTION_DAYS=14' /opt/db/backup.conf; then
+    echo "CHECK:adhoc_db_config:PASS:/opt/db/backup.conf contains RETENTION_DAYS=14"
+  else
+    echo "CHECK:adhoc_db_config:FAIL:Target dbservers with ansible copy module to write RETENTION_DAYS=14 to /opt/db/backup.conf"
+  fi
+
+  # CHECK: adhoc_web_status
+  if [ -f /opt/web/status.txt ] && grep -q 'WEB_READY=true' /opt/web/status.txt; then
+    echo "CHECK:adhoc_web_status:PASS:/opt/web/status.txt contains WEB_READY=true"
+  else
+    echo "CHECK:adhoc_web_status:FAIL:Target webservers with ansible copy module to write WEB_READY=true to /opt/web/status.txt"
+  fi
+
+hints:
+  - "INI child groups use the syntax [production:children] followed by child group names on separate lines."
+  - "Set ansible_connection=local on each host so Ansible runs locally without SSH."
+  - "Use ansible-inventory --graph to verify how Ansible parses your groups before running ad-hoc commands."
+  - "Ad-hoc copy example: ansible dbservers -m copy -a \"content='RETENTION_DAYS=14\\n' dest=/opt/db/backup.conf\""

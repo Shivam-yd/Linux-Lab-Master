@@ -56,7 +56,7 @@ const PLANS = {
       "Git version control",
       "All future tracks included",
     ],
-    labCount: "88 labs",
+    labCount: "96 labs",
     duration: "~40 hrs",
   },
 } as const

@@ -5,7 +5,7 @@
 **A self-hosted, hands-on DevOps lab platform — spin up real sandboxes and learn by doing.**
 
 [![Tracks](https://img.shields.io/badge/Tracks-Linux%20·%20Terraform%20·%20Jenkins%20·%20Docker%20·%20Git%20·%20Kubernetes%20·%20Ansible-22d3ee?style=flat-square)](#-lab-tracks)
-[![Labs](https://img.shields.io/badge/Labs-88-10b981?style=flat-square)](#-lab-tracks)
+[![Labs](https://img.shields.io/badge/Labs-96-10b981?style=flat-square)](#-lab-tracks)
 [![Platform](https://img.shields.io/badge/Platform-Ubuntu%20·%20Windows-6366f1?style=flat-square)](#-installation)
 
 </div>
@@ -30,13 +30,13 @@ Linux Lab Master is a self-hosted web application that provides **browser-based 
 |-------|--------|------|-------------------|
 | **Linux** | L1 · L2 · L3 | 29 | Filesystem, processes, networking, permissions, scripting, system administration |
 | **Terraform** | L1 · L2 · L3 | 30 | Infrastructure as Code — variables, modules, state, workspaces, lifecycle rules |
-| **Jenkins** | L1 | 5 | CI/CD fundamentals — server setup and GUI-based jobs |
+| **Jenkins** | L1 | 7 | CI/CD fundamentals — server setup, GUI jobs, environment variables, workspaces, and artifacts |
 | **Docker** | L1 | 11 | Real images, containers, builds, logs, and volumes using Docker-in-Docker; requires a privileged-capable host |
 | **Git** | L1 | 10 | Init, commits, branching, remotes, stash & reset |
-| **Kubernetes** | L1 | 2 | Pods and manifests — conceptual exercises using simulated cluster responses, not a live Kubernetes cluster |
-| **Ansible** | L1 | 1 | Introductory configuration and automation |
+| **Kubernetes** | L1 | 4 | Pods, Deployments, scaling, Services, and troubleshooting — supports a live cluster kubeconfig on self-hosted servers or simulated mode when no cluster is attached |
+| **Ansible** | L1 | 5 | Inventories, ad-hoc commands, idempotent playbooks, Jinja2 templates, handlers, and conditionals |
 
-> The catalog currently contains 88 labs: 77 YAML definitions fetched from this
+> The catalog currently contains 96 labs: 85 YAML definitions fetched from this
 > repository plus 11 built-in Linux labs. Click **Fetch Labs** inside the app at
 > any time to pull the latest YAML content without restarting.
 
@@ -275,7 +275,14 @@ pnpm --filter @workspace/api-server run smoke:labs linux-disk-usage git-init-com
 ```
 
 The smoke check skips privileged Docker, service images, and simulated
-Kubernetes exercises. It does not prove every student solution or GUI task
+Kubernetes exercises. On a privileged-capable VPS, verify all 11 Docker-in-Docker
+labs with:
+
+```bash
+pnpm --filter @workspace/api-server run verify:docker-labs
+```
+
+It does not prove every student solution or GUI task
 works. Some setup scripts require network access; an offline deployment needs
 prebuilt images containing those dependencies.
 

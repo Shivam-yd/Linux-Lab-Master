@@ -1,0 +1,118 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# Jenkins Lab: Workspace Files and Build Metadata (GUI)
+# Real Jenkins LTS instance — student interacts via the embedded UI tab.
+# ──────────────────────────────────────────────────────────────────────────────
+
+id: "jenkins-gui-workspace-files"
+title: "Jenkins Workspace Files and Build Metadata (GUI)"
+track: "jenkins"
+level: 1
+category: "Jenkins Fundamentals"
+difficulty: "beginner"
+summary: "Generate structured build metadata inside a Freestyle job's workspace directory, verify the file in the shell step, and inspect it through the Jenkins Workspace browser."
+estimatedMinutes: 20
+order: 700
+
+objectives:
+  - "Create a Freestyle project named workspace-builder in Jenkins"
+  - "Write a build manifest file inside the job's $WORKSPACE/dist directory"
+  - "Verify the generated workspace file and confirm a successful build"
+
+instructions: |
+  ## Jenkins Workspace Files and Build Metadata (GUI)
+
+  **Scenario**
+  Every Jenkins job gets its own working directory (`$WORKSPACE`) on disk.
+  Before packaging a release, your build pipeline needs to generate
+  `dist/build-info.txt` inside the workspace containing the job name and build
+  number, then print its contents to the build log.
+
+  **What You'll Deliver**
+  - A Freestyle project named exactly `workspace-builder`
+  - An **Execute shell** build step that creates `dist/build-info.txt` with the
+    job name and build number and prints it:
+    `mkdir -p dist && printf "job=%s\nbuild=%s\n" "$JOB_NAME" "$BUILD_NUMBER" > dist/build-info.txt && cat dist/build-info.txt`
+  - At least one successful build with `dist/build-info.txt` present in the
+    job workspace and its contents visible in Console Output
+
+  > ⏳ **Jenkins takes 60–90 seconds to boot.** Click the **UI** tab and wait for
+  > the login page to load automatically.
+
+  **Credentials**
+  - Username: `admin`
+  - Password: `admin`
+
+  ## Steps
+
+  1. Click the **UI** tab and log in with `admin` / `admin`.
+  2. Click **New Item**, enter `workspace-builder`, choose **Freestyle project**,
+     and click **OK**.
+  3. Under **Build Steps**, click **Add build step** → **Execute shell**.
+  4. Enter exactly:
+     `mkdir -p dist && printf "job=%s\nbuild=%s\n" "$JOB_NAME" "$BUILD_NUMBER" > dist/build-info.txt && cat dist/build-info.txt`
+  5. Click **Save**, then click **Build Now**.
+  6. Wait for the build ball to turn blue. Open **Workspace** in the left
+     sidebar to see `dist/build-info.txt`, and check **Console Output**.
+  7. Click **Verify Objectives**.
+
+tasks:
+  - id: "create-job"
+    description: "Create a freestyle project named exactly 'workspace-builder'"
+  - id: "configure-workspace-step"
+    description: "Add an Execute shell step that writes dist/build-info.txt inside the workspace"
+  - id: "run-build"
+    description: "Run a successful build that generates dist/build-info.txt in the workspace"
+
+image: "jenkins/jenkins:lts-jdk17"
+useImageCmd: true
+shell: "bash"
+env:
+  - "JENKINS_OPTS=--prefix=/jenkins"
+  - "JAVA_OPTS=-Djenkins.install.runSetupWizard=false"
+ports:
+  - 8080
+uiPath: "/jenkins/"
+terminals:
+  - name: "Terminal"
+    user: "root"
+    cwd: "/root"
+
+setupScript: |
+  # Jenkins is a service image. The platform injects the admin bootstrap
+  # before starting the image command; this field is retained for schema
+  # compatibility and is intentionally not used for service initialization.
+
+verifyScript: |
+  CONFIG="/var/jenkins_home/jobs/workspace-builder/config.xml"
+  WS_FILE="/var/jenkins_home/workspace/workspace-builder/dist/build-info.txt"
+
+  # CHECK: create-job
+  if [ -f "$CONFIG" ]; then
+    echo "CHECK:create-job:PASS:workspace-builder job found"
+  else
+    echo "CHECK:create-job:FAIL:No job named 'workspace-builder' — create a Freestyle project with that exact name"
+  fi
+
+  # CHECK: configure-workspace-step
+  if [ -f "$CONFIG" ] && grep -q 'dist/build-info.txt' "$CONFIG" 2>/dev/null; then
+    echo "CHECK:configure-workspace-step:PASS:Execute shell step writes dist/build-info.txt"
+  else
+    echo "CHECK:configure-workspace-step:FAIL:Add an Execute shell step creating dist/build-info.txt in the workspace"
+  fi
+
+  # CHECK: run-build
+  if [ -f "$WS_FILE" ] \
+     && grep -q 'job=workspace-builder' "$WS_FILE" \
+     && grep -qE 'build=[0-9]+' "$WS_FILE" \
+     && find /var/jenkins_home/jobs/workspace-builder/builds -name "build.xml" 2>/dev/null \
+          | xargs grep -l "<result>SUCCESS</result>" 2>/dev/null \
+          | grep -q .; then
+    echo "CHECK:run-build:PASS:Successful build generated dist/build-info.txt in the workspace"
+  else
+    echo "CHECK:run-build:FAIL:Run Build Now and confirm dist/build-info.txt exists in the workspace with job=workspace-builder and build=<number>"
+  fi
+
+hints:
+  - "Jenkins runs Execute shell commands with the current working directory already set to $WORKSPACE."
+  - "Always run mkdir -p dist before writing dist/build-info.txt so the directory exists on the first build."
+  - "After the build turns blue, click Workspace in the job sidebar to browse the generated files."

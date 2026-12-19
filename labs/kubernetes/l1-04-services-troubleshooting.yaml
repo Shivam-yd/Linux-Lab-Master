@@ -1,0 +1,230 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# Kubernetes Lab: Services and Selector Troubleshooting
+# Supports an attached live cluster (via kubeconfig) or falls back honestly
+# to teaching-mode simulation when no cluster is configured.
+# ──────────────────────────────────────────────────────────────────────────────
+
+id: "kubernetes-services-troubleshooting"
+title: "Kubernetes Services: Fix Selector Mismatches"
+track: "kubernetes"
+level: 1
+category: "Kubernetes Fundamentals"
+difficulty: "beginner"
+summary: "Diagnose why a ClusterIP Service has zero endpoints, fix the label selector mismatch in the Service manifest, re-apply it, and verify endpoints appear."
+estimatedMinutes: 25
+order: 400
+
+objectives:
+  - "Inspect a Pod's labels and a Service's selector to diagnose missing endpoints"
+  - "Fix a ClusterIP Service manifest so selector matches app: checkout"
+  - "Re-apply the Service and verify endpoints resolve to the backend Pod"
+
+instructions: |
+  ## Kubernetes Services: Fix Selector Mismatches
+
+  > **Cluster mode note:** If this server is connected to a live Kubernetes
+  > cluster, your commands run against an isolated namespace. Otherwise, this
+  > sandbox uses a teaching-mode `kubectl` simulator so you can practice
+  > troubleshooting without a cluster.
+
+  **Scenario**
+  The `checkout-svc` Service is returning connection refused because it has no
+  endpoints. A `checkout-pod` Pod is already running with label `app: checkout`
+  on port `8080`, but `/root/checkout-svc.yaml` has a broken selector
+  (`app: payments`) and wrong `targetPort` (`80`).
+
+  **What You'll Deliver**
+  - `/root/checkout-svc.yaml` fixed so `selector` has `app: checkout`, `port: 80`,
+    and `targetPort: 8080`
+  - Fixed Service applied via `kubectl apply -f /root/checkout-svc.yaml`
+  - `/root/endpoints.txt` capturing `kubectl get endpoints checkout-svc` showing
+    a live endpoint on port `8080`
+
+  ## Steps
+
+  1. Inspect the running Pod and broken Service:
+     `kubectl get pods --show-labels && kubectl get endpoints checkout-svc`
+  2. Read `/root/checkout-svc.yaml`:
+     `cat /root/checkout-svc.yaml`
+  3. Fix the selector (`app: checkout`) and `targetPort: 8080`:
+
+     ```
+     cat > /root/checkout-svc.yaml <<'EOF'
+     apiVersion: v1
+     kind: Service
+     metadata:
+       name: checkout-svc
+     spec:
+       type: ClusterIP
+       selector:
+         app: checkout
+       ports:
+         - port: 80
+           targetPort: 8080
+     EOF
+     ```
+  4. Apply the fixed Service:
+     `kubectl apply -f /root/checkout-svc.yaml`
+  5. Confirm endpoints now match and save the output:
+     `kubectl get endpoints checkout-svc > /root/endpoints.txt && cat /root/endpoints.txt`
+
+tasks:
+  - id: "fix-service-selector"
+    description: "Update /root/checkout-svc.yaml to select app: checkout with port 80 and targetPort 8080"
+  - id: "apply-fixed-service"
+    description: "Apply the fixed Service manifest with kubectl apply -f /root/checkout-svc.yaml"
+  - id: "verify-endpoints"
+    description: "Save kubectl get endpoints checkout-svc output showing port 8080 to /root/endpoints.txt"
+
+image: "alpine/k8s:1.30.2"
+shell: "sh"
+terminals:
+  - name: "Terminal"
+    user: "root"
+    cwd: "/root"
+
+setupScript: |
+  set -e
+  cat > /root/checkout-pod.yaml <<'EOF'
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: checkout-pod
+    labels:
+      app: checkout
+  spec:
+    containers:
+      - name: checkout
+        image: nginx:alpine
+        ports:
+          - containerPort: 8080
+  EOF
+
+  cat > /root/checkout-svc.yaml <<'EOF'
+  apiVersion: v1
+  kind: Service
+  metadata:
+    name: checkout-svc
+  spec:
+    type: ClusterIP
+    selector:
+      app: payments
+    ports:
+      - port: 80
+        targetPort: 80
+  EOF
+
+  if /usr/bin/kubectl cluster-info >/dev/null 2>&1; then
+    NS="lab-k8s-svc-$$"
+    /usr/bin/kubectl create namespace "$NS" >/dev/null 2>&1 || true
+    /usr/bin/kubectl config set-context --current --namespace="$NS" >/dev/null 2>&1 || true
+    /usr/bin/kubectl apply -f /root/checkout-pod.yaml >/dev/null 2>&1 || true
+    /usr/bin/kubectl apply -f /root/checkout-svc.yaml >/dev/null 2>&1 || true
+    echo "live" > /tmp/k8s-mode
+    exit 0
+  fi
+
+  echo "simulated" > /tmp/k8s-mode
+  mkdir -p /tmp/k8s/services
+  cp /root/checkout-svc.yaml /tmp/k8s/services/checkout-svc.yaml
+
+  cat > /usr/local/bin/kubectl << 'KUBECTL_SIM'
+  #!/bin/sh
+  # Teaching-mode kubectl simulator (used only when no live Kubernetes cluster is configured).
+  SVC_DIR=/tmp/k8s/services
+  mkdir -p "$SVC_DIR"
+
+  case "$1" in
+    apply)
+      shift
+      FILE=""
+      PREV=""
+      for arg in "$@"; do
+        if [ "$PREV" = "-f" ] || [ "$PREV" = "--filename" ]; then FILE="$arg"; fi
+        PREV="$arg"
+      done
+      if [ -z "$FILE" ] || [ ! -f "$FILE" ]; then
+        printf 'error: the path "%s" does not exist\n' "$FILE" >&2
+        exit 1
+      fi
+      NAME=$(awk '/^metadata:/{m=1} m && /^  name:/{print $2; exit}' "$FILE")
+      cp "$FILE" "$SVC_DIR/$NAME.yaml"
+      printf 'service/%s configured\n' "$NAME"
+      ;;
+    get)
+      shift
+      case "$1" in
+        pods|pod)
+          printf '%-18s %-8s %-10s %-10s %s\n' "NAME" "READY" "STATUS" "RESTARTS" "LABELS"
+          printf '%-18s %-8s %-10s %-10s %s\n' "checkout-pod" "1/1" "Running" "0" "app=checkout"
+          ;;
+        svc|service|services)
+          printf '%-16s %-12s %-14s %-10s\n' "NAME" "TYPE" "CLUSTER-IP" "PORT(S)"
+          printf '%-16s %-12s %-14s %-10s\n' "checkout-svc" "ClusterIP" "10.96.42.10" "80/TCP"
+          ;;
+        ep|endpoints|endpoint)
+          NAME="${2:-checkout-svc}"
+          F="$SVC_DIR/$NAME.yaml"
+          printf '%-16s %s\n' "NAME" "ENDPOINTS"
+          if [ -f "$F" ] && grep -q 'app: checkout' "$F" && grep -q 'targetPort: 8080' "$F"; then
+            printf '%-16s %s\n' "$NAME" "10.244.1.42:8080"
+          else
+            printf '%-16s %s\n' "$NAME" "<none>"
+          fi
+          ;;
+        *)
+          exec /usr/bin/kubectl "$@"
+          ;;
+      esac
+      ;;
+    *)
+      exec /usr/bin/kubectl "$@"
+      ;;
+  esac
+  KUBECTL_SIM
+  chmod +x /usr/local/bin/kubectl
+
+verifyScript: |
+  MODE="$(cat /tmp/k8s-mode 2>/dev/null || echo simulated)"
+
+  # CHECK: fix-service-selector
+  if [ -f /root/checkout-svc.yaml ] \
+     && grep -q 'kind: Service' /root/checkout-svc.yaml \
+     && grep -q 'app: checkout' /root/checkout-svc.yaml \
+     && grep -q 'port: 80' /root/checkout-svc.yaml \
+     && grep -q 'targetPort: 8080' /root/checkout-svc.yaml; then
+    echo "CHECK:fix-service-selector:PASS:/root/checkout-svc.yaml selects app: checkout on port 80 -> targetPort 8080"
+  else
+    echo "CHECK:fix-service-selector:FAIL:Fix /root/checkout-svc.yaml to use selector app: checkout, port: 80, and targetPort: 8080"
+  fi
+
+  # CHECK: apply-fixed-service
+  if [ "$MODE" = "live" ]; then
+    SEL="$(/usr/bin/kubectl get svc checkout-svc -o jsonpath='{.spec.selector.app}' 2>/dev/null || true)"
+    TP="$(/usr/bin/kubectl get svc checkout-svc -o jsonpath='{.spec.ports[0].targetPort}' 2>/dev/null || true)"
+    if [ "$SEL" = "checkout" ] && [ "$TP" = "8080" ]; then
+      echo "CHECK:apply-fixed-service:PASS:Updated checkout-svc applied to live cluster"
+    else
+      echo "CHECK:apply-fixed-service:FAIL:Run: kubectl apply -f /root/checkout-svc.yaml"
+    fi
+  else
+    if [ -f /tmp/k8s/services/checkout-svc.yaml ] \
+       && grep -q 'app: checkout' /tmp/k8s/services/checkout-svc.yaml \
+       && grep -q 'targetPort: 8080' /tmp/k8s/services/checkout-svc.yaml; then
+      echo "CHECK:apply-fixed-service:PASS:Fixed checkout-svc manifest applied"
+    else
+      echo "CHECK:apply-fixed-service:FAIL:Apply the updated manifest: kubectl apply -f /root/checkout-svc.yaml"
+    fi
+  fi
+
+  # CHECK: verify-endpoints
+  if [ -f /root/endpoints.txt ] && grep -qE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+:8080' /root/endpoints.txt; then
+    echo "CHECK:verify-endpoints:PASS:checkout-svc endpoints resolve to backend Pod on port 8080"
+  else
+    echo "CHECK:verify-endpoints:FAIL:Run: kubectl get endpoints checkout-svc > /root/endpoints.txt after applying the fix"
+  fi
+
+hints:
+  - "Compare kubectl get pods --show-labels against spec.selector in /root/checkout-svc.yaml."
+  - "A Service with <none> under ENDPOINTS almost always has a label selector mismatch."
+  - "Ensure port is 80 and targetPort is 8080, then run kubectl apply -f /root/checkout-svc.yaml."

@@ -41,6 +41,8 @@ const cases = [
     publishers: "<hudson.tasks.ArtifactArchiver><artifacts>build/release-notes.txt</artifacts><allowEmptyArchive>false</allowEmptyArchive><defaultExcludes>true</defaultExcludes><caseSensitive>true</caseSensitive><followSymlinks>true</followSymlinks></hudson.tasks.ArtifactArchiver>", artifact: true },
   { file: "l1-10-gui-build-retention.yaml", name: "retention-demo", command: 'echo "Retention policy check passed"', text: "Retention policy check passed",
     properties: '<jenkins.model.BuildDiscarderProperty><strategy class="hudson.tasks.LogRotator"><daysToKeep>-1</daysToKeep><numToKeep>5</numToKeep><artifactDaysToKeep>-1</artifactDaysToKeep><artifactNumToKeep>-1</artifactNumToKeep></strategy></jenkins.model.BuildDiscarderProperty>' },
+  { file: "l1-11-gui-env-vars.yaml", name: "env-inspector", command: 'echo "JOB=$JOB_NAME BUILD=$BUILD_NUMBER WS=$WORKSPACE"', text: "JOB=env-inspector BUILD=1 WS=/" },
+  { file: "l1-12-gui-workspace-files.yaml", name: "workspace-builder", command: 'mkdir -p dist && printf "job=%s\\nbuild=%s\\n" "$JOB_NAME" "$BUILD_NUMBER" > dist/build-info.txt && cat dist/build-info.txt', text: "job=workspace-builder" },
 ];
 const escapeXml = s => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 let signedIn = false;
