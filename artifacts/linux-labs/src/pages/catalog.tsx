@@ -128,6 +128,16 @@ const LEVEL_META: Record<number, { name: string; accentHex: string }> = {
 export default function Catalog() {
   const { data: session, isPending: authPending } = useSession()
   const isAuthenticated = !!session?.user
+  const { data: rankData } = useQuery<{ rank: number | null; total: number }>({
+    queryKey: ["learner-rank"],
+    queryFn: async () => {
+      const r = await fetch(`${basePath}/api/rank`, { credentials: "include" })
+      if (!r.ok) return { rank: null, total: 0 }
+      return r.json()
+    },
+    enabled: isAuthenticated,
+    staleTime: 60_000,
+  })
   const { data: labs, isLoading: labsLoading, refetch: refetchLabs } = useListLabs({
     query: { queryKey: ["/api/labs"], enabled: isAuthenticated },
   })
@@ -655,6 +665,23 @@ export default function Catalog() {
                     </button>
                   ))}
                 </div>
+
+                {/* Learner rank badge → /leaderboard */}
+                <Link
+                  href="/leaderboard"
+                  title="View leaderboard"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-500/25 bg-amber-500/10 text-amber-400 hover:bg-amber-500/15 transition-colors text-xs font-semibold shrink-0"
+                >
+                  <Trophy className="w-3.5 h-3.5" />
+                  {rankData?.rank ? (
+                    <span>
+                      #{rankData.rank}
+                      <span className="hidden sm:inline text-amber-400/75 font-normal"> / {rankData.total}</span>
+                    </span>
+                  ) : (
+                    <span className="hidden sm:inline">Leaderboard</span>
+                  )}
+                </Link>
 
                 {/* Account dropdown */}
                 <ThemeToggle />
