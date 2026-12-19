@@ -14,6 +14,9 @@
  * Also exported so the POST /labs/sync route can trigger it manually.
  */
 
+import { createHash } from "node:crypto";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 import { db } from "@workspace/db";
@@ -163,6 +166,51 @@ async function fetchAndValidateLab(file: GhContent): Promise<ValidatedLab | null
   return normalizeLabDefinition(result.data);
 }
 
+/** Local filesystem fallback when GitHub is rate-limited or unreachable (e.g. offline/dev). */
+async function loadLocalYamlLabs(): Promise<{ file: { path: string; sha: string }; def: ValidatedLab }[]> {
+  const candidates = [
+    path.resolve(process.cwd(), "labs"),
+    path.resolve(process.cwd(), "..", "..", "labs"),
+  ];
+  let rootDir: string | null = null;
+  for (const dir of candidates) {
+    try {
+      await readdir(dir);
+      rootDir = dir;
+      break;
+    } catch {
+      // Try next candidate path.
+    }
+  }
+  if (!rootDir) return [];
+
+  const entries: { file: { path: string; sha: string }; def: ValidatedLab }[] = [];
+  async function walk(dir: string): Promise<void> {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        await walk(fullPath);
+      } else if (entry.isFile() && entry.name.endsWith(".yaml")) {
+        try {
+          const raw = await readFile(fullPath, "utf8");
+          const parsed = parseYaml(raw);
+          const result = RemoteLabSchema.safeParse(parsed);
+          if (!result.success) continue;
+          const sha = createHash("sha256").update(raw).digest("hex").slice(0, 40);
+          entries.push({
+            file: { path: path.relative(rootDir!, fullPath), sha },
+            def: normalizeLabDefinition(result.data),
+          });
+        } catch {
+          // Skip unreadable or malformed local YAML file.
+        }
+      }
+    }
+  }
+  await walk(rootDir);
+  return entries;
+}
+
 // ── Core sync logic ───────────────────────────────────────────────────────────
 
 export interface SyncResult {
@@ -193,20 +241,30 @@ export async function runSync(triggeredBy: "auto" | "manual" = "auto"): Promise<
   try {
     logger.info({ triggeredBy }, "github-sync: starting sync");
 
-    const files = await listYamlFiles(LABS_PATH);
-    logger.info({ count: files.length }, "github-sync: found YAML files");
+    let validated: { file: { path: string; sha: string }; def: ValidatedLab }[];
+    try {
+      const files = await listYamlFiles(LABS_PATH);
+      logger.info({ count: files.length }, "github-sync: found YAML files");
+      validated = (await Promise.all(files.map(async (file) => ({
+        file,
+        def: await fetchAndValidateLab(file),
+      })))).filter(
+        (entry): entry is { file: GhContent; def: ValidatedLab } => entry.def !== null,
+      );
+    } catch (ghErr) {
+      const localLabs = await loadLocalYamlLabs();
+      if (localLabs.length === 0) throw ghErr;
+      logger.warn(
+        { err: ghErr, localCount: localLabs.length },
+        "github-sync: GitHub unavailable or rate-limited; synced from local labs/ directory",
+      );
+      validated = localLabs;
+    }
 
     // Build a map of id → current SHA from the DB for change detection
     const existingRows = await db.select().from(remoteLabsTable);
     const existingById = new Map(existingRows.map((r) => [r.id, r]));
     const shaById = new Map(existingRows.map((r) => [r.id, r.sha]));
-
-    const validated = (await Promise.all(files.map(async (file) => ({
-      file,
-      def: await fetchAndValidateLab(file),
-    })))).filter(
-      (entry): entry is { file: GhContent; def: ValidatedLab } => entry.def !== null,
-    );
 
     for (const { file, def } of validated) {
       if (SYNC_DENY_LIST.has(def.id)) {
