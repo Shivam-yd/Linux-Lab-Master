@@ -551,8 +551,18 @@ export default function Home() {
           No credit card required to launch your first Linux sandbox. Unlock Docker, Terraform, Jenkins, Git, Kubernetes, and Ansible with DevOps Pro.
         </p>
 
-        <div className="grid sm:grid-cols-2 gap-6">
-          <div className="rounded-2xl border border-border bg-card/60 p-7 flex flex-col justify-between gap-6">
+        <motion.div
+          className="grid sm:grid-cols-2 gap-6"
+          variants={featureContainer}
+          initial="hidden"
+          whileInView="show"
+          viewport={{ once: true, amount: 0.2 }}
+        >
+          <motion.div
+            variants={featureCard}
+            whileHover={{ y: -5, boxShadow: "0 12px 32px rgba(0,0,0,0.09)", transition: { duration: 0.2 } }}
+            className="rounded-2xl border border-border bg-card/60 p-7 flex flex-col justify-between gap-6"
+          >
             <div className="space-y-4">
               <div>
                 <span className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Free forever</span>
@@ -579,9 +589,13 @@ export default function Home() {
             >
               Start Free <ArrowRight className="w-4 h-4" />
             </Link>
-          </div>
+          </motion.div>
 
-          <div className="rounded-2xl border border-primary/40 bg-primary/[0.06] p-7 flex flex-col justify-between gap-6 shadow-[0_0_40px_rgba(45,212,191,0.08)]">
+          <motion.div
+            variants={featureCard}
+            whileHover={{ y: -5, boxShadow: "0 12px 36px rgba(45,212,191,0.12)", transition: { duration: 0.2 } }}
+            className="rounded-2xl border border-primary/40 bg-primary/[0.06] p-7 flex flex-col justify-between gap-6 shadow-[0_0_40px_rgba(45,212,191,0.08)]"
+          >
             <div className="space-y-4">
               <div>
                 <span className="text-xs font-mono uppercase tracking-wider text-primary font-semibold">14-day early access trial</span>
@@ -618,8 +632,8 @@ export default function Home() {
                 Compare
               </Link>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       </section>
 
       {/* ── FAQ Accordion (#4) ── */}
@@ -628,11 +642,21 @@ export default function Home() {
         <h2 className="text-center text-2xl sm:text-3xl font-bold tracking-tight mb-10">
           Frequently asked questions
         </h2>
-        <div className="space-y-3">
+        <motion.div
+          className="space-y-3"
+          variants={featureContainer}
+          initial="hidden"
+          whileInView="show"
+          viewport={{ once: true, amount: 0.15 }}
+        >
           {FAQS.map((item, idx) => {
             const isOpen = openFaq === idx
             return (
-              <div key={item.q} className="rounded-xl border border-border bg-card/60 overflow-hidden">
+              <motion.div
+                key={item.q}
+                variants={featureCard}
+                className="rounded-xl border border-border bg-card/60 overflow-hidden"
+              >
                 <button
                   type="button"
                   onClick={() => setOpenFaq(isOpen ? null : idx)}
@@ -647,15 +671,21 @@ export default function Home() {
                     {item.a}
                   </div>
                 )}
-              </div>
+              </motion.div>
             )
           })}
-        </div>
+        </motion.div>
       </section>
 
       {/* ── Closing CTA Banner ── */}
       <section className="relative z-10 max-w-5xl mx-auto px-6 pb-20">
-        <div className="rounded-3xl border border-primary/30 bg-gradient-to-br from-primary/12 via-card to-card p-8 sm:p-12 text-center space-y-5">
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.25 }}
+          transition={{ duration: 0.5, ease: [0.25, 0.1, 0.25, 1] }}
+          className="rounded-3xl border border-primary/30 bg-gradient-to-br from-primary/12 via-card to-card p-8 sm:p-12 text-center space-y-5"
+        >
           <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
             Ready to launch your first real DevOps sandbox?
           </h2>
@@ -676,7 +706,7 @@ export default function Home() {
               View Plans
             </Link>
           </div>
-        </div>
+        </motion.div>
       </section>
 
       {/* ── Footer ── */}
