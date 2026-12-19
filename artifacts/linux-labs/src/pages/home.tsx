@@ -679,62 +679,60 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── Multi-Column Footer ── */}
-      <motion.footer
-        className="relative z-10 border-t border-primary/20 py-12 bg-primary/8 dark:bg-primary/[0.05] backdrop-blur-md"
-        initial={{ opacity: 0 }}
-        whileInView={{ opacity: 1 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.5, ease: [0.25, 0.1, 0.25, 1] }}
-      >
-        <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-sm">
-          <div className="space-y-3 sm:col-span-2 lg:col-span-1">
-            <Link href="/" className="inline-flex items-center gap-2.5 font-bold text-foreground">
-              <img src={`${basePath}/logo.svg`} className="w-7 h-7 rounded-lg" alt="DevLabMaster" />
-              DevLabMaster
-            </Link>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Hands-on DevOps training in real browser-based containers with automated verification.
-            </p>
+      {/* ── Footer ── */}
+      <footer className="relative z-10 border-t border-border/60 bg-card/30 backdrop-blur-md">
+        <div className="max-w-5xl mx-auto px-6 py-12">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-10 items-start">
+            {/* Brand */}
+            <div className="md:col-span-5 space-y-3">
+              <Link href="/" className="inline-flex items-center gap-2.5 font-bold text-foreground tracking-tight">
+                <img src={`${basePath}/logo.svg`} className="w-7 h-7 rounded-lg" alt="DevLabMaster" />
+                <span>DevLabMaster</span>
+              </Link>
+              <p className="text-xs text-muted-foreground leading-relaxed max-w-xs">
+                Hands-on DevOps training in isolated browser containers with automated task verification and verifiable certificates.
+              </p>
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full border border-emerald-500/20 bg-emerald-500/5 text-[11px] font-medium text-emerald-400">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                {stats ? `${stats.labs} live labs across ${stats.tracks} tracks` : "96+ live labs across 7 tracks"}
+              </div>
+            </div>
+
+            {/* Tracks — balanced 2-column grid (4 rows max) */}
+            <div className="md:col-span-4">
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-foreground/80 mb-3.5">Tracks</p>
+              <ul className="grid grid-cols-2 gap-x-6 gap-y-2 text-xs text-muted-foreground">
+                {TRACKS.map((t) => (
+                  <li key={t.slug}>
+                    <Link href={`/tracks/${t.slug}`} className="hover:text-foreground transition-colors">
+                      {t.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Company & Legal — balanced 4-row column */}
+            <div className="md:col-span-3">
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-foreground/80 mb-3.5">Platform</p>
+              <ul className="space-y-2 text-xs text-muted-foreground">
+                <li><Link href="/pricing" className="hover:text-foreground transition-colors">Pricing</Link></li>
+                <li><Link href="/about" className="hover:text-foreground transition-colors">About</Link></li>
+                <li><Link href="/leaderboard" className="hover:text-foreground transition-colors">Leaderboard</Link></li>
+                <li><Link href="/sign-in" className="hover:text-foreground transition-colors">Sign In</Link></li>
+              </ul>
+            </div>
           </div>
 
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-foreground mb-3">Tracks</p>
-            <ul className="space-y-2 text-xs text-muted-foreground">
-              {TRACKS.map((t) => (
-                <li key={t.slug}>
-                  <Link href={`/tracks/${t.slug}`} className="hover:text-foreground transition-colors">
-                    {t.label} Labs
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-foreground mb-3">Platform</p>
-            <ul className="space-y-2 text-xs text-muted-foreground">
-              <li><Link href="/pricing" className="hover:text-foreground transition-colors">Pricing</Link></li>
-              <li><Link href="/about" className="hover:text-foreground transition-colors">About</Link></li>
-              <li><Link href="/leaderboard" className="hover:text-foreground transition-colors">Leaderboard</Link></li>
-              <li><Link href="/sign-in" className="hover:text-foreground transition-colors">Sign In</Link></li>
-            </ul>
-          </div>
-
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-foreground mb-3">Legal</p>
-            <ul className="space-y-2 text-xs text-muted-foreground">
-              <li><Link href="/terms" className="hover:text-foreground transition-colors">Terms of Service</Link></li>
-              <li><Link href="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</Link></li>
-            </ul>
+          <div className="mt-10 pt-5 border-t border-border/50 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground/80">
+            <span>© {new Date().getFullYear()} DevLabMaster. All rights reserved.</span>
+            <div className="flex items-center gap-5">
+              <Link href="/terms" className="hover:text-foreground transition-colors">Terms</Link>
+              <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
+            </div>
           </div>
         </div>
-
-        <div className="max-w-7xl mx-auto px-6 mt-10 pt-6 border-t border-border/40 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span>© {new Date().getFullYear()} DevLabMaster. All rights reserved.</span>
-          <span>Real containers · Automated grading · Verifiable certificates</span>
-        </div>
-      </motion.footer>
+      </footer>
     </div>
   )
 }
