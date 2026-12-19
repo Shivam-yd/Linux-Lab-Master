@@ -391,7 +391,13 @@ export default function Home() {
               {steps.map(({ num, icon: Icon, title, desc }, i) => (
                 <Fragment key={num}>
                   {/* step column */}
-                  <div className="flex-1 flex flex-col items-center text-center px-3">
+                  <motion.div
+                    className="flex-1 flex flex-col items-center text-center px-3"
+                    initial={{ opacity: 0.92, y: 18 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.05 }}
+                    transition={{ duration: 0.45, delay: i * 0.1, ease: [0.25, 0.1, 0.25, 1] }}
+                  >
                     <div
                       className="w-14 h-14 rounded-full flex items-center justify-center mb-5 shrink-0"
                       style={{
@@ -407,7 +413,7 @@ export default function Home() {
                     </span>
                     <h3 className="font-bold text-sm mb-2">{title}</h3>
                     <p className="text-sm text-muted-foreground leading-relaxed">{desc}</p>
-                  </div>
+                  </motion.div>
 
                   {/* arrow between steps */}
                   {i < 2 && (
@@ -475,9 +481,13 @@ export default function Home() {
           Built for real learning
         </h2>
         <div className="grid sm:grid-cols-3 gap-6">
-          {FEATURES.map(({ icon: Icon, color, title, desc }) => (
+          {FEATURES.map(({ icon: Icon, color, title, desc }, i) => (
             <motion.div
               key={title}
+              initial={{ opacity: 0.92, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.05 }}
+              transition={{ duration: 0.45, delay: i * 0.08, ease: [0.25, 0.1, 0.25, 1] }}
               whileHover={{ y: -5, boxShadow: "0 12px 32px rgba(0,0,0,0.09)", transition: { duration: 0.2 } }}
               className="rounded-2xl border border-border bg-card/60 p-6 group cursor-default"
             >
