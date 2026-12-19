@@ -293,8 +293,10 @@ export default function Home() {
             <img src={`${basePath}/logo.svg`} className="w-9 h-9 rounded-xl" alt="DevLabMaster logo" />
             <span className="font-bold text-sm tracking-tight">DevLabMaster</span>
           </div>
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-4">
+            <a href="#tracks" className="text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors hidden sm:block">Tracks</a>
             <Link href="/pricing" className="text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors hidden sm:block">Pricing</Link>
+            <Link href="/about" className="text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors hidden md:block">About</Link>
             <ThemeToggle />
             <Link href="/sign-in" className="text-sm font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground transition-colors px-2 sm:px-3 py-2">
               Sign In
@@ -310,17 +312,17 @@ export default function Home() {
       </motion.header>
 
       {/* ── Hero ── */}
-      <section className="relative z-10 max-w-7xl mx-auto px-6 pt-20 sm:pt-28 pb-16 text-center">
+      <section className="relative z-10 max-w-7xl mx-auto px-6 pt-10 sm:pt-14 pb-10 text-center">
         <motion.div variants={heroContainer} initial="hidden" animate="show">
 
           {/* Badge */}
-          <motion.div variants={heroItem} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-card/60 text-xs font-mono font-semibold text-muted-foreground mb-8">
+          <motion.div variants={heroItem} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-card/60 text-xs font-mono font-semibold text-muted-foreground mb-5">
             <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse inline-block" />
             {labCount !== null ? `${labCount} labs across ${trackCount} tracks` : "Labs across 7 tracks"}
           </motion.div>
 
           {/* Headline */}
-          <motion.h1 variants={heroItem} className="text-5xl sm:text-7xl lg:text-[5.5rem] font-bold tracking-tight leading-[1.01] max-w-5xl mx-auto">
+          <motion.h1 variants={heroItem} className="text-5xl sm:text-7xl lg:text-[5rem] font-bold tracking-tight leading-[1.02] max-w-5xl mx-auto">
             Learn DevOps by{" "}
             <span className="bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">
               doing it for real
@@ -328,13 +330,13 @@ export default function Home() {
           </motion.h1>
 
           {/* Subtitle */}
-          <motion.p variants={heroItem} className="mt-7 text-foreground/70 text-lg sm:text-xl max-w-2xl mx-auto leading-relaxed">
+          <motion.p variants={heroItem} className="mt-5 text-foreground/70 text-lg sm:text-xl max-w-2xl mx-auto leading-relaxed">
             Hands-on Linux, Terraform, Jenkins, Docker, Git, and more —<br className="hidden sm:block" /> each one a real terminal, automatically verified.
           </motion.p>
 
 
           {/* CTAs */}
-          <motion.div variants={heroItem} className="mt-10 flex flex-col items-center gap-4">
+          <motion.div variants={heroItem} className="mt-7 flex flex-col items-center gap-4">
             <div className="flex items-center justify-center gap-4">
               <Link
                 href="/sign-up"
@@ -351,7 +353,7 @@ export default function Home() {
               </Link>
             </div>
           </motion.div>
-          <motion.div variants={heroItem} className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-mono text-muted-foreground/70">
+          <motion.div variants={heroItem} className="mt-5 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-mono text-muted-foreground/70">
             <span className="inline-flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> isolated containers</span>
             <span className="inline-flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-primary" /> objective-level feedback</span>
             <span className="inline-flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-secondary" /> progress that persists</span>
@@ -361,26 +363,20 @@ export default function Home() {
 
       {/* ── Product preview ── */}
       <motion.section
-        className="relative z-10 max-w-5xl mx-auto px-6 pb-20"
-        initial={{ opacity: 0, y: 32 }}
+        className="relative z-10 max-w-5xl mx-auto px-6 pb-14"
+        initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.7, delay: 0.55, ease: [0.25, 0.1, 0.25, 1] }}
+        transition={{ duration: 0.55, delay: 0.3, ease: [0.25, 0.1, 0.25, 1] }}
       >
         <TerminalMockup />
       </motion.section>
 
       {/* ── How it works ── */}
-      <motion.section
-        className="relative z-10 max-w-4xl mx-auto px-6 pb-20"
-        initial={{ opacity: 0, y: 24 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.6, ease: [0.25, 0.1, 0.25, 1] }}
-      >
+      <section className="relative z-10 max-w-4xl mx-auto px-6 pb-14">
         <p className="text-center dlm-kicker mb-3">
           How it works
         </p>
-        <h2 className="text-center text-2xl sm:text-3xl font-bold tracking-tight mb-14">
+        <h2 className="text-center text-2xl sm:text-3xl font-bold tracking-tight mb-10">
           From zero to verified in minutes
         </h2>
 
@@ -395,13 +391,7 @@ export default function Home() {
               {steps.map(({ num, icon: Icon, title, desc }, i) => (
                 <Fragment key={num}>
                   {/* step column */}
-                  <motion.div
-                    className="flex-1 flex flex-col items-center text-center px-3"
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.5, delay: i * 0.12, ease: [0.25, 0.1, 0.25, 1] }}
-                  >
+                  <div className="flex-1 flex flex-col items-center text-center px-3">
                     <div
                       className="w-14 h-14 rounded-full flex items-center justify-center mb-5 shrink-0"
                       style={{
@@ -417,7 +407,7 @@ export default function Home() {
                     </span>
                     <h3 className="font-bold text-sm mb-2">{title}</h3>
                     <p className="text-sm text-muted-foreground leading-relaxed">{desc}</p>
-                  </motion.div>
+                  </div>
 
                   {/* arrow between steps */}
                   {i < 2 && (
@@ -431,19 +421,13 @@ export default function Home() {
             </div>
           )
         })()}
-      </motion.section>
+      </section>
 
       {/* ── Track marquee ── */}
-      <section className="relative z-10 w-full mb-12">
-        <motion.p
-          className="text-center dlm-kicker mb-5"
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.5, ease: [0.25, 0.1, 0.25, 1] }}
-        >
+      <section id="tracks" className="relative z-10 w-full mb-12">
+        <p className="text-center dlm-kicker mb-5">
           Tracks
-        </motion.p>
+        </p>
         <div
           className="overflow-hidden"
           style={{
@@ -483,24 +467,17 @@ export default function Home() {
       </section>
 
       {/* ── Features ── */}
-      <section className="relative z-10 max-w-7xl mx-auto px-6 pb-24">
+      <section className="relative z-10 max-w-7xl mx-auto px-6 pb-16">
         <p className="text-center dlm-kicker mb-3">
           Why it works
         </p>
         <h2 className="text-center text-2xl sm:text-3xl font-bold tracking-tight mb-10">
           Built for real learning
         </h2>
-        <motion.div
-          className="grid sm:grid-cols-3 gap-6"
-          variants={featureContainer}
-          initial="hidden"
-          whileInView="show"
-          viewport={{ once: true, amount: 0.2 }}
-        >
+        <div className="grid sm:grid-cols-3 gap-6">
           {FEATURES.map(({ icon: Icon, color, title, desc }) => (
             <motion.div
               key={title}
-              variants={featureCard}
               whileHover={{ y: -5, boxShadow: "0 12px 32px rgba(0,0,0,0.09)", transition: { duration: 0.2 } }}
               className="rounded-2xl border border-border bg-card/60 p-6 group cursor-default"
             >
@@ -514,28 +491,24 @@ export default function Home() {
               <p className="text-sm text-muted-foreground leading-relaxed">{desc}</p>
             </motion.div>
           ))}
-        </motion.div>
+        </div>
       </section>
 
       {/* ── Footer gradient bleed ── */}
-      <div className="h-32 pointer-events-none" style={{ background: "radial-gradient(ellipse at bottom left, rgba(13,148,136,0.07) 0%, transparent 70%)" }} />
+      <div className="h-12 pointer-events-none" style={{ background: "radial-gradient(ellipse at bottom left, rgba(13,148,136,0.07) 0%, transparent 70%)" }} />
 
       {/* ── Footer ── */}
-      <motion.footer
-        className="relative z-10 border-t border-primary/20 py-4 bg-primary/8 dark:bg-primary/[0.07] backdrop-blur-md"
-        initial={{ opacity: 0 }}
-        whileInView={{ opacity: 1 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.5, ease: [0.25, 0.1, 0.25, 1] }}
-      >
+      <footer className="relative z-10 border-t border-primary/20 py-4 bg-primary/8 dark:bg-primary/[0.07] backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-6 flex items-center justify-between text-xs font-medium text-muted-foreground">
           <span>DevLabMaster — DevOps practice range</span>
           <div className="flex items-center gap-6">
             <Link href="/about" className="hover:text-foreground transition-colors">About</Link>
             <Link href="/pricing" className="hover:text-foreground transition-colors">Pricing</Link>
+            <Link href="/terms" className="hover:text-foreground transition-colors">Terms</Link>
+            <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
           </div>
         </div>
-      </motion.footer>
+      </footer>
     </div>
   )
 }
