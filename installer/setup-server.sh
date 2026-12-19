@@ -388,6 +388,7 @@ SESSION_SECRET=${SESSION_SECRET}
 POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
 DATABASE_URL=${DATABASE_URL}
 BETTER_AUTH_URL=${BETTER_AUTH_URL}
+VITE_SITE_URL=${BETTER_AUTH_URL}
 TRUSTED_ORIGINS=${TRUSTED_ORIGINS}
 SECURE_COOKIES=${SECURE_COOKIES}
 ADMIN_EMAILS=${ADMIN_EMAILS}
@@ -437,6 +438,21 @@ fi
 header "Step 5/7 — Build & start services"
 
 cd "${INSTALL_DIR}"
+
+# Attach the api service to the isolated sandbox network as well so embedded
+# service UIs (e.g. Jenkins) remain reachable from the API proxy across restarts.
+cat > "${INSTALL_DIR}/docker-compose.override.yml" <<EOF
+services:
+  api:
+    networks:
+      - default
+      - ${SANDBOX_NETWORK}
+
+networks:
+  ${SANDBOX_NETWORK}:
+    external: true
+EOF
+
 info "Building and starting PostgreSQL, migration runner, API, and web (first build takes ~3–5 minutes)..."
 docker compose --env-file "${ENV_FILE}" up -d --build
 success "Services started"

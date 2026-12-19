@@ -53,20 +53,45 @@ Linux Lab Master is a self-hosted web application that provides **browser-based 
 
 ---
 
-### 🐧 Linux — Ubuntu (Recommended)
+### 🐧 Linux — Ubuntu / Debian VPS (One-Command Setup — Recommended)
 
-Supported: **Ubuntu 20.04 LTS**, **22.04 LTS**, **24.04 LTS**
+Supported: **Ubuntu 20.04 / 22.04 / 24.04 LTS** and **Debian 12+**
 
-**1. Clone the repository**
+Run directly on a fresh server in one command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Shivam-yd/Linux-Lab-Master/main/installer/setup-server.sh | sudo bash
+```
+
+Or from a cloned repository:
 
 ```bash
 git clone https://github.com/Shivam-yd/Linux-Lab-Master.git
 cd Linux-Lab-Master
+sudo bash installer/setup-server.sh
 ```
 
-**2. Run the installer**
+The interactive setup script handles everything end-to-end:
+1. Checks root access, OS, RAM, and disk space, and verifies privileged Docker-in-Docker support
+2. Lets you choose **Docker Compose** (recommended for a single VPS) or **k3s Kubernetes** (`installer/install.sh`)
+3. Prompts for your public URL, optional automatic HTTPS via **Caddy** (Let's Encrypt), admin email(s), plan gating, optional GitHub token, and optional off-server **S3 / Cloudflare R2 / Backblaze B2** backups
+4. Creates an isolated `devlabmaster-sandbox` Docker network (with optional `DOCKER-USER` iptables block for cloud metadata `169.254.169.254`) and wires `docker-compose.override.yml` so the API can proxy Jenkins UIs reliably
+5. Generates strong secrets in `.env`, builds and starts PostgreSQL, migrations, API, and web, and pre-pulls all 10 lab images
+6. Verifies `/api/health`, creates an initial verified PostgreSQL backup, schedules daily `02:00` backups, and schedules weekly Sunday `03:00` safe Docker disk cleanup
+
+To update later:
 
 ```bash
+cd /opt/devlabmaster && git pull && docker compose up -d --build
+```
+
+#### Alternative: Direct k3s Kubernetes Installer
+
+If you want to launch the single-node k3s + local registry installer directly without the interactive menu:
+
+```bash
+git clone https://github.com/Shivam-yd/Linux-Lab-Master.git
+cd Linux-Lab-Master
 sudo bash installer/install.sh
 ```
 
