@@ -2,7 +2,7 @@ import { useMeta } from "@/hooks/use-meta"
 import { Link } from "wouter"
 import { Redirect } from "wouter"
 import { Fragment, useState, useEffect } from "react"
-import { Terminal, ArrowRight, ScanLine, TrendingUp, CheckCircle2, Circle, Layers, CheckCheck } from "lucide-react"
+import { Terminal, ArrowRight, ScanLine, TrendingUp, CheckCircle2, Circle, Layers, CheckCheck, ChevronDown } from "lucide-react"
 import {
   LinuxLogo, TerraformLogo, JenkinsLogo, DockerLogo,
   GitLogo, KubernetesLogo, AnsibleLogo,
@@ -262,7 +262,31 @@ function TerminalMockup() {
 }
 
 // ─────────────────────────────────────────────────────────────────
+const FAQS = [
+  {
+    q: "Do I need an AWS account, VM, or local Docker setup?",
+    a: "No. Every lab runs inside an isolated container directly in your browser — just open a lab and start typing real commands immediately.",
+  },
+  {
+    q: "Are these real terminals or simulated multiple-choice quizzes?",
+    a: "Real interactive Linux, Git, Terraform, Docker, Jenkins, and Ansible environments. When you click Verify, automated scripts inspect the live state inside your container.",
+  },
+  {
+    q: "What happens if I break something in a lab?",
+    a: "Click Reset at any time to tear down the container and start with a clean environment in seconds — no penalties.",
+  },
+  {
+    q: "What is included in the free Linux Starter plan?",
+    a: "Linux Starter gives you free access to the Linux fundamentals track with real browser terminals, automatic verification, and progress tracking — no credit card required.",
+  },
+  {
+    q: "Do I earn verifiable certificates?",
+    a: "Yes. Completing all labs in a track automatically generates a track completion certificate with a public verification URL you can share with employers.",
+  },
+] as const
+
 export default function Home() {
+  const [openFaq, setOpenFaq] = useState<number | null>(0)
   useMeta("DevLabMaster — Master DevOps. One lab at a time.", "Hands-on DevOps labs for Linux, Terraform, Docker, Kubernetes and more. No VM setup required.")
   const { data: session, isPending } = useSession()
   const { data: stats } = useQuery<{ labs: number; tracks: number }>({
@@ -517,23 +541,198 @@ export default function Home() {
         </motion.div>
       </section>
 
-      {/* ── Footer gradient bleed ── */}
-      <div className="h-32 pointer-events-none" style={{ background: "radial-gradient(ellipse at bottom left, rgba(13,148,136,0.07) 0%, transparent 70%)" }} />
+      {/* ── Pricing Preview (#3) ── */}
+      <section className="relative z-10 max-w-5xl mx-auto px-6 pb-24">
+        <p className="text-center dlm-kicker mb-3">Simple plans</p>
+        <h2 className="text-center text-2xl sm:text-3xl font-bold tracking-tight mb-3">
+          Start free, upgrade when you want all 7 tracks
+        </h2>
+        <p className="text-center text-sm text-muted-foreground max-w-xl mx-auto mb-10">
+          No credit card required to launch your first Linux sandbox. Unlock Docker, Terraform, Jenkins, Git, Kubernetes, and Ansible with DevOps Pro.
+        </p>
 
-      {/* ── Footer ── */}
+        <div className="grid sm:grid-cols-2 gap-6">
+          <div className="rounded-2xl border border-border bg-card/60 p-7 flex flex-col justify-between gap-6">
+            <div className="space-y-4">
+              <div>
+                <span className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Free forever</span>
+                <h3 className="text-xl font-bold mt-1">Linux Starter</h3>
+                <p className="text-3xl font-black mt-2">Free</p>
+              </div>
+              <ul className="space-y-2.5 text-sm text-muted-foreground">
+                {[
+                  "Full Linux fundamentals track in live containers",
+                  "Real browser terminal with automatic verification",
+                  "Progress tracking & instant sandbox resets",
+                  "Linux track completion certificate",
+                ].map((item) => (
+                  <li key={item} className="flex items-start gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <Link
+              href="/sign-up"
+              className="inline-flex items-center justify-center gap-2 w-full py-2.5 rounded-xl border border-border bg-background hover:border-primary/40 text-sm font-semibold transition-colors"
+            >
+              Start Free <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+
+          <div className="rounded-2xl border border-primary/40 bg-primary/[0.06] p-7 flex flex-col justify-between gap-6 shadow-[0_0_40px_rgba(45,212,191,0.08)]">
+            <div className="space-y-4">
+              <div>
+                <span className="text-xs font-mono uppercase tracking-wider text-primary font-semibold">14-day early access trial</span>
+                <h3 className="text-xl font-bold mt-1">DevOps Pro</h3>
+                <p className="text-3xl font-black mt-2">
+                  All 7 tracks
+                </p>
+              </div>
+              <ul className="space-y-2.5 text-sm text-muted-foreground">
+                {[
+                  "All 96+ labs across Linux, Docker, Terraform, Jenkins, Git, Kubernetes & Ansible",
+                  "Embedded live Jenkins GUI & Docker-in-Docker sandboxes",
+                  "Track completion certificates with public verify links",
+                  "Full leaderboard ranking & progress history",
+                ].map((item) => (
+                  <li key={item} className="flex items-start gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                    <span className="text-foreground/90">{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="flex items-center gap-3">
+              <Link
+                href="/sign-up"
+                className="inline-flex items-center justify-center gap-2 flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground hover:opacity-90 text-sm font-bold transition-opacity"
+              >
+                Try DevOps Pro <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                href="/pricing"
+                className="px-4 py-2.5 rounded-xl border border-border bg-background/70 hover:border-primary/40 text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Compare
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── FAQ Accordion (#4) ── */}
+      <section className="relative z-10 max-w-3xl mx-auto px-6 pb-24">
+        <p className="text-center dlm-kicker mb-3">Questions</p>
+        <h2 className="text-center text-2xl sm:text-3xl font-bold tracking-tight mb-10">
+          Frequently asked questions
+        </h2>
+        <div className="space-y-3">
+          {FAQS.map((item, idx) => {
+            const isOpen = openFaq === idx
+            return (
+              <div key={item.q} className="rounded-xl border border-border bg-card/60 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setOpenFaq(isOpen ? null : idx)}
+                  aria-expanded={isOpen}
+                  className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left text-sm font-semibold hover:bg-primary/[0.03] transition-colors"
+                >
+                  <span>{item.q}</span>
+                  <ChevronDown className={cn("w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-200", isOpen && "rotate-180 text-primary")} />
+                </button>
+                {isOpen && (
+                  <div className="px-5 pb-4 text-sm text-muted-foreground leading-relaxed border-t border-border/40 pt-3">
+                    {item.a}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </section>
+
+      {/* ── Closing CTA Banner ── */}
+      <section className="relative z-10 max-w-5xl mx-auto px-6 pb-20">
+        <div className="rounded-3xl border border-primary/30 bg-gradient-to-br from-primary/12 via-card to-card p-8 sm:p-12 text-center space-y-5">
+          <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
+            Ready to launch your first real DevOps sandbox?
+          </h2>
+          <p className="text-sm sm:text-base text-muted-foreground max-w-xl mx-auto">
+            Create a free account and be inside a live Linux container in under 30 seconds — no local setup, no cloud bills.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <Link
+              href="/sign-up"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:opacity-90 transition-opacity shadow-[0_2px_20px_rgba(13,148,136,0.3)]"
+            >
+              Create Free Account <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              href="/pricing"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-border bg-card text-sm font-semibold hover:border-primary/40 transition-colors"
+            >
+              View Plans
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Multi-Column Footer ── */}
       <motion.footer
-        className="relative z-10 border-t border-primary/20 py-4 bg-primary/8 dark:bg-primary/[0.07] backdrop-blur-md"
+        className="relative z-10 border-t border-primary/20 py-12 bg-primary/8 dark:bg-primary/[0.05] backdrop-blur-md"
         initial={{ opacity: 0 }}
         whileInView={{ opacity: 1 }}
         viewport={{ once: true }}
         transition={{ duration: 0.5, ease: [0.25, 0.1, 0.25, 1] }}
       >
-        <div className="max-w-7xl mx-auto px-6 flex items-center justify-between text-xs font-medium text-muted-foreground">
-          <span>DevLabMaster — DevOps practice range</span>
-          <div className="flex items-center gap-6">
-            <Link href="/about" className="hover:text-foreground transition-colors">About</Link>
-            <Link href="/pricing" className="hover:text-foreground transition-colors">Pricing</Link>
+        <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-sm">
+          <div className="space-y-3 sm:col-span-2 lg:col-span-1">
+            <Link href="/" className="inline-flex items-center gap-2.5 font-bold text-foreground">
+              <img src={`${basePath}/logo.svg`} className="w-7 h-7 rounded-lg" alt="DevLabMaster" />
+              DevLabMaster
+            </Link>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Hands-on DevOps training in real browser-based containers with automated verification.
+            </p>
           </div>
+
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-foreground mb-3">Tracks</p>
+            <ul className="space-y-2 text-xs text-muted-foreground">
+              {TRACKS.map((t) => (
+                <li key={t.slug}>
+                  <Link href={`/tracks/${t.slug}`} className="hover:text-foreground transition-colors">
+                    {t.label} Labs
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-foreground mb-3">Platform</p>
+            <ul className="space-y-2 text-xs text-muted-foreground">
+              <li><Link href="/pricing" className="hover:text-foreground transition-colors">Pricing</Link></li>
+              <li><Link href="/about" className="hover:text-foreground transition-colors">About</Link></li>
+              <li><Link href="/leaderboard" className="hover:text-foreground transition-colors">Leaderboard</Link></li>
+              <li><Link href="/sign-in" className="hover:text-foreground transition-colors">Sign In</Link></li>
+            </ul>
+          </div>
+
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-foreground mb-3">Legal</p>
+            <ul className="space-y-2 text-xs text-muted-foreground">
+              <li><Link href="/terms" className="hover:text-foreground transition-colors">Terms of Service</Link></li>
+              <li><Link href="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</Link></li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="max-w-7xl mx-auto px-6 mt-10 pt-6 border-t border-border/40 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span>© {new Date().getFullYear()} DevLabMaster. All rights reserved.</span>
+          <span>Real containers · Automated grading · Verifiable certificates</span>
         </div>
       </motion.footer>
     </div>
