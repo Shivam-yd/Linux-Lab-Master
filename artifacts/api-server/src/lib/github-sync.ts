@@ -21,7 +21,7 @@ import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 import { db } from "@workspace/db";
 import { remoteLabsTable, labSyncLogTable } from "@workspace/db/schema";
-import { eq, notInArray } from "drizzle-orm";
+import { desc, eq, notInArray } from "drizzle-orm";
 import { logger } from "./logger";
 
 // ── Config ────────────────────────────────────────────────────────────────────
@@ -230,6 +230,20 @@ export async function runSync(triggeredBy: "auto" | "manual" = "auto"): Promise<
     logger.info("github-sync: sync already in progress, skipping");
     const rows = await db.select().from(remoteLabsTable).catch(() => []);
     return { status: "skipped", labsAdded: 0, labsUpdated: 0, labsDeleted: 0, totalRemote: rows.length };
+  }
+
+  if (triggeredBy === "auto") {
+    const [latest] = await db
+      .select({ syncedAt: labSyncLogTable.syncedAt })
+      .from(labSyncLogTable)
+      .orderBy(desc(labSyncLogTable.id))
+      .limit(1)
+      .catch(() => []);
+    if (latest && Date.now() - new Date(latest.syncedAt).getTime() < POLL_INTERVAL_MS) {
+      logger.info({ lastSyncedAt: latest.syncedAt }, "github-sync: skipping auto sync (already synced within the last hour)");
+      const rows = await db.select().from(remoteLabsTable).catch(() => []);
+      return { status: "skipped", labsAdded: 0, labsUpdated: 0, labsDeleted: 0, totalRemote: rows.length };
+    }
   }
 
   _syncRunning = true;
