@@ -93,7 +93,11 @@ router.post("/account/plan", async (req, res): Promise<void> => {
       plan = ${plan},
       status = 'active',
       trial_ends_at = CASE
-        WHEN subscriptions.plan <> 'devops-pro' AND ${plan} = 'devops-pro'
+        WHEN ${plan} = 'devops-pro' AND (
+          subscriptions.plan <> 'devops-pro'
+          OR subscriptions.trial_ends_at IS NULL
+          OR subscriptions.trial_ends_at <= NOW()
+        )
           THEN NOW() + interval '14 days'
         WHEN ${plan} <> 'devops-pro' THEN NULL
         ELSE subscriptions.trial_ends_at
