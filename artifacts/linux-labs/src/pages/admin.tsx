@@ -10,7 +10,7 @@ import {
   CheckCircle2, Circle, ShieldAlert, Activity, XCircle, Loader2, RotateCcw,
   KeyRound, Trash2, UserX, X, TrendingUp, Target,
   Lock, Unlock, UserPlus, MailPlus, UserCheck, Search, ClipboardList,
-  Eye, EyeOff, Beaker, CreditCard, ExternalLink, ShieldCheck, Server, Database, Bug, History,
+  Eye, EyeOff, Beaker, CreditCard, ExternalLink, ShieldCheck, Server, Database, Bug, History, Flag,
 } from "lucide-react"
 import { AccountDropdown } from "@/components/account-dropdown"
 import { ThemeToggle } from "@/components/theme-toggle"
@@ -22,7 +22,7 @@ import { TRACK_META, DEFAULT_TRACK_META } from "@/lib/track-meta"
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "")
 
-type Tab = "leaderboard" | "cohort" | "sessions" | "password-resets" | "registration" | "certificates" | "labs" | "operations"
+type Tab = "leaderboard" | "cohort" | "sessions" | "password-resets" | "registration" | "certificates" | "labs" | "issues" | "operations"
 
 const ADMIN_NAV: { id: Tab; label: string; icon: typeof Trophy }[] = [
   { id: "leaderboard", label: "Leaderboard", icon: Trophy },
@@ -32,6 +32,7 @@ const ADMIN_NAV: { id: Tab; label: string; icon: typeof Trophy }[] = [
   { id: "registration", label: "Registration", icon: Lock },
   { id: "certificates", label: "Certificates", icon: Award },
   { id: "labs", label: "Labs", icon: Beaker },
+  { id: "issues", label: "Lab Issues", icon: Flag },
   { id: "operations", label: "Operations", icon: ShieldCheck },
 ]
 
@@ -43,6 +44,7 @@ const ADMIN_SECTION_DESCRIPTIONS: Record<Tab, string> = {
   registration: "Control account access, invitations, and registration requests.",
   certificates: "Manage issued certificates and public learner visibility.",
   labs: "Control which labs are visible to learners.",
+  issues: "Triage and resolve broken steps, hints, or environment issues reported by learners.",
   operations: "Monitor platform health, backups, and administrative activity.",
 }
 
@@ -248,6 +250,7 @@ export default function AdminPage() {
   const [certificateStatus, setCertificateStatus] = useState<"all" | "active" | "expired">("all")
   const [certificateTrack, setCertificateTrack] = useState("all")
   const [certificatePage, setCertificatePage] = useState(1)
+  const [issueStatusFilter, setIssueStatusFilter] = useState<"all" | "open" | "resolved">("open")
   const { toast } = useToast()
   const activeNav = ADMIN_NAV.find(({ id }) => id === tab) ?? ADMIN_NAV[0]
   const verifyBackupLock = useRef(false)
@@ -459,13 +462,54 @@ export default function AdminPage() {
     refetchInterval: canLoadAdminData && tab === "certificates" ? 30_000 : false,
   })
 
-  type SummaryStats = { active_sessions: string; pending_requests: string; open_invites: string }
+  type SummaryStats = { active_sessions: string; pending_requests: string; open_invites: string; open_issues?: string }
   const summary = useQuery<SummaryStats>({
     queryKey: ["admin", "summary"],
     queryFn: () => fetchAdmin("/api/admin/summary"),
     retry: false,
     enabled: canLoadAdminData,
     refetchInterval: canLoadAdminData ? 30_000 : false,
+  })
+
+  type LabIssueRow = {
+    id: number
+    labId: string
+    studentId: string
+    reporterEmail: string | null
+    issueType: string
+    details: string
+    status: "open" | "resolved"
+    resolvedBy: string | null
+    resolvedAt: string | null
+    createdAt: string
+  }
+  type LabIssuesResponse = {
+    items: LabIssueRow[]
+    counts: { open: number; resolved: number; total: number }
+  }
+  const labIssues = useQuery<LabIssuesResponse>({
+    queryKey: ["admin", "issues", issueStatusFilter],
+    queryFn: () => fetchAdmin(`/api/admin/issues?status=${issueStatusFilter}`),
+    retry: false,
+    enabled: canLoadAdminData && tab === "issues",
+    refetchInterval: canLoadAdminData && tab === "issues" ? 30_000 : false,
+  })
+  const updateIssueStatus = useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: "open" | "resolved" }) => {
+      const res = await fetch(`/api/admin/issues/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      })
+      if (!res.ok) throw new Error("Failed to update issue status")
+      return res.json()
+    },
+    onSuccess: (_data, vars) => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "issues"] })
+      queryClient.invalidateQueries({ queryKey: ["admin", "summary"] })
+      toast({ title: vars.status === "resolved" ? "Issue marked resolved" : "Issue reopened" })
+    },
+    onError: (err: Error) => toast({ title: "Could not update issue", description: err.message, variant: "destructive" }),
   })
 
   const setRegMode = useMutation({
@@ -945,7 +989,12 @@ export default function AdminPage() {
 
           <nav aria-label="Admin sections" className="flex-1 overflow-y-auto p-3 space-y-1">
             {ADMIN_NAV.map(({ id, label, icon: Icon }) => {
-              const pendingCount = id === "registration" ? Number(summary.data?.pending_requests ?? 0) : 0
+              const pendingCount =
+                id === "registration"
+                  ? Number(summary.data?.pending_requests ?? 0)
+                  : id === "issues"
+                    ? Number(summary.data?.open_issues ?? 0)
+                    : 0
               const active = tab === id
               return (
                 <button
@@ -990,7 +1039,12 @@ export default function AdminPage() {
             {/* ── Mobile navigation fallback ── */}
             <nav aria-label="Admin sections" className="md:hidden flex gap-1 p-1 rounded-xl bg-muted/30 border border-border/50 w-full overflow-x-auto">
               {ADMIN_NAV.map(({ id, label, icon: Icon }) => {
-                const pendingCount = id === "registration" ? Number(summary.data?.pending_requests ?? 0) : 0
+                const pendingCount =
+                  id === "registration"
+                    ? Number(summary.data?.pending_requests ?? 0)
+                    : id === "issues"
+                      ? Number(summary.data?.open_issues ?? 0)
+                      : 0
                 return (
                   <button
                     key={id}
@@ -1985,6 +2039,122 @@ export default function AdminPage() {
                         </button>
                       </div>
                     </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ── Lab Issues ── */}
+            {tab === "issues" && (
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Flag className="w-4 h-4 text-amber-400" />
+                    <div>
+                      <p className="text-sm font-semibold">Student Lab Issue Reports</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Review broken steps, confusing hints, or sandbox bugs reported directly from lab workspaces.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 rounded-lg border border-border/60 bg-card/50 p-1">
+                    {(["open", "resolved", "all"] as const).map((statusOption) => {
+                      const count =
+                        statusOption === "open"
+                          ? labIssues.data?.counts.open ?? 0
+                          : statusOption === "resolved"
+                            ? labIssues.data?.counts.resolved ?? 0
+                            : labIssues.data?.counts.total ?? 0
+                      return (
+                        <button
+                          key={statusOption}
+                          type="button"
+                          onClick={() => setIssueStatusFilter(statusOption)}
+                          className={cn(
+                            "px-3 py-1 rounded-md text-xs font-semibold capitalize transition-colors",
+                            issueStatusFilter === statusOption
+                              ? "bg-primary text-primary-foreground"
+                              : "text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          {statusOption} ({count})
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                {labIssues.isLoading && <AdminLoadingState label="lab issues" />}
+                {labIssues.error && (
+                  <AdminErrorState message="Unable to load lab issue reports." onRetry={() => labIssues.refetch()} />
+                )}
+                {!labIssues.isLoading && !labIssues.error && (labIssues.data?.items.length ?? 0) === 0 && (
+                  <AdminEmptyState
+                    icon={Flag}
+                    title={issueStatusFilter === "open" ? "No open lab issues" : "No issue reports match this filter"}
+                    description="Reports submitted from inside any lab workspace will appear here for triage."
+                  />
+                )}
+                {!labIssues.isLoading && (labIssues.data?.items.length ?? 0) > 0 && (
+                  <div className="space-y-3">
+                    {labIssues.data!.items.map((issue) => (
+                      <div
+                        key={issue.id}
+                        className="rounded-xl border border-border/70 bg-card/50 p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
+                      >
+                        <div className="space-y-2 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-foreground bg-muted/40 px-2 py-0.5 rounded">
+                              {issue.labId}
+                            </span>
+                            <span className="text-[11px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-400">
+                              {issue.issueType.replace(/_/g, " ")}
+                            </span>
+                            <span
+                              className={cn(
+                                "text-[11px] font-semibold uppercase px-2 py-0.5 rounded-full border",
+                                issue.status === "resolved"
+                                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                                  : "border-rose-500/30 bg-rose-500/10 text-rose-400",
+                              )}
+                            >
+                              {issue.status}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {issue.reporterEmail ?? `Student ${issue.studentId.slice(0, 8)}`} · {relativeTime(issue.createdAt)}
+                            </span>
+                          </div>
+                          <p className="text-sm text-foreground/90 whitespace-pre-wrap break-words">{issue.details}</p>
+                          {issue.status === "resolved" && issue.resolvedBy && (
+                            <p className="text-[11px] text-muted-foreground">
+                              Resolved by {issue.resolvedBy} {issue.resolvedAt ? `· ${relativeTime(issue.resolvedAt)}` : ""}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="shrink-0">
+                          {issue.status === "open" ? (
+                            <button
+                              type="button"
+                              disabled={updateIssueStatus.isPending}
+                              onClick={() => updateIssueStatus.mutate({ id: issue.id, status: "resolved" })}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/20 transition-colors"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Mark resolved
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={updateIssueStatus.isPending}
+                              onClick={() => updateIssueStatus.mutate({ id: issue.id, status: "open" })}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" /> Reopen
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>

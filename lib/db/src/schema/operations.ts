@@ -45,6 +45,27 @@ export const errorEventsTable = pgTable(
   (table) => [index("idx_error_events_created_at").on(table.createdAt)],
 );
 
+export const labIssueReportsTable = pgTable(
+  "lab_issue_reports",
+  {
+    id: serial("id").primaryKey(),
+    labId: text("lab_id").notNull(),
+    studentId: text("student_id").notNull(),
+    reporterEmail: text("reporter_email"),
+    issueType: text("issue_type").notNull(), // broken_step | confusing_hint | verification_bug | environment | other
+    details: text("details").notNull(),
+    status: text("status").notNull().default("open"), // open | resolved
+    resolvedBy: text("resolved_by"),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_lab_issue_reports_status").on(table.status),
+    index("idx_lab_issue_reports_created_at").on(table.createdAt),
+  ],
+);
+
 export type AdminAuditLogRow = typeof adminAuditLogTable.$inferSelect;
 export type CleanupRunRow = typeof cleanupRunsTable.$inferSelect;
 export type ErrorEventRow = typeof errorEventsTable.$inferSelect;
+export type LabIssueReportRow = typeof labIssueReportsTable.$inferSelect;

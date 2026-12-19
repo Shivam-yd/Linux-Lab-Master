@@ -17,13 +17,13 @@ import { ThemeToggle } from "@/components/theme-toggle"
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "")
 
 const TRACKS = [
-  { label: "Linux",      icon: LinuxLogo,      color: "#22d3ee" },
-  { label: "Terraform",  icon: TerraformLogo,  color: "#c084fc" },
-  { label: "Jenkins",    icon: JenkinsLogo,    color: "#f97316" },
-  { label: "Docker",     icon: DockerLogo,     color: "#38bdf8" },
-  { label: "Git",        icon: GitLogo,        color: "#f87171" },
-  { label: "Kubernetes", icon: KubernetesLogo, color: "#60a5fa" },
-  { label: "Ansible",    icon: AnsibleLogo,    color: "#EE0000" },
+  { slug: "linux",      label: "Linux",      icon: LinuxLogo,      color: "#22d3ee" },
+  { slug: "terraform",  label: "Terraform",  icon: TerraformLogo,  color: "#c084fc" },
+  { slug: "jenkins",    label: "Jenkins",    icon: JenkinsLogo,    color: "#f97316" },
+  { slug: "docker",     label: "Docker",     icon: DockerLogo,     color: "#38bdf8" },
+  { slug: "git",        label: "Git",        icon: GitLogo,        color: "#f87171" },
+  { slug: "kubernetes", label: "Kubernetes", icon: KubernetesLogo, color: "#60a5fa" },
+  { slug: "ansible",    label: "Ansible",    icon: AnsibleLogo,    color: "#EE0000" },
 ]
 
 const FEATURES = [
@@ -455,10 +455,11 @@ export default function Home() {
             className="flex"
             style={{ animation: "marquee-rtl 20s linear infinite", willChange: "transform" }}
           >
-            {[...TRACKS, ...TRACKS].map(({ label, icon: Icon, color }, i) => (
-              <div
+            {[...TRACKS, ...TRACKS].map(({ slug, label, icon: Icon, color }, i) => (
+              <Link
                 key={i}
-                className="flex items-center justify-center gap-3 shrink-0 select-none py-3"
+                href={`/tracks/${slug}`}
+                className="flex items-center justify-center gap-3 shrink-0 select-none py-3 hover:opacity-100 opacity-90 transition-opacity"
                 style={{ width: "calc(100vw / 7)" }}
               >
                 <div
@@ -467,8 +468,8 @@ export default function Home() {
                 >
                   <Icon className="w-6 h-6" style={{ color }} />
                 </div>
-                <span className="text-base font-semibold tracking-tight text-foreground/70 whitespace-nowrap">{label}</span>
-              </div>
+                <span className="text-base font-semibold tracking-tight text-foreground/70 hover:text-foreground whitespace-nowrap">{label}</span>
+              </Link>
             ))}
           </div>
         </div>

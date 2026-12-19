@@ -22,7 +22,7 @@ import {
   Terminal, Play, Square, RotateCcw, ArrowLeft,
   CheckCircle2, XCircle, AlertCircle, RefreshCw, Activity,
   Lightbulb, ChevronDown, Eye, Server, Loader2, Target, Trophy,
-  Award, ExternalLink, Lock, Zap, Monitor
+  Award, ExternalLink, Lock, Zap, Monitor, Flag
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useSession } from "@/lib/auth-client"
@@ -187,6 +187,49 @@ export default function Workspace() {
   const [leaveConfirm, setLeaveConfirm] = useState<{ onConfirm: () => void; onCancel?: () => void } | null>(null)
   // Reset-confirm modal state
   const [resetConfirm, setResetConfirm] = useState(false)
+  // Report-an-issue modal state
+  const [issueModalOpen, setIssueModalOpen] = useState(false)
+  const [issueType, setIssueType] = useState<"broken_step" | "confusing_hint" | "verification_bug" | "environment" | "other">("broken_step")
+  const [issueDetails, setIssueDetails] = useState("")
+  const [issueSubmitting, setIssueSubmitting] = useState(false)
+
+  const submitIssueReport = async () => {
+    const trimmed = issueDetails.trim()
+    if (trimmed.length < 10) {
+      toast({
+        title: "Add a bit more detail",
+        description: "Please describe the issue in at least 10 characters.",
+        variant: "destructive",
+      })
+      return
+    }
+    setIssueSubmitting(true)
+    try {
+      const res = await fetch(`${basePath}/api/labs/${encodeURIComponent(labId)}/issues`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ issueType, details: trimmed }),
+      })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(body.error ?? "Could not submit issue report")
+      setIssueModalOpen(false)
+      setIssueDetails("")
+      setIssueType("broken_step")
+      toast({
+        title: "Issue reported",
+        description: "Thanks — an administrator will review your report.",
+      })
+    } catch (err) {
+      toast({
+        title: "Could not send report",
+        description: err instanceof Error ? err.message : "Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setIssueSubmitting(false)
+    }
+  }
 
   // Derived state — declared early so useEffects below can reference them without TDZ errors
   const isRunning = session?.status === 'running'
@@ -635,6 +678,16 @@ export default function Workspace() {
         </div>
 
         <div className="flex items-center max-w-full space-x-2 sm:space-x-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setIssueModalOpen(true)}
+            className="min-h-10 h-10 text-xs px-2.5 font-semibold text-muted-foreground hover:text-amber-400 hover:bg-amber-500/10"
+            aria-label="Report an issue"
+          >
+            <Flag className="w-3.5 h-3.5 sm:mr-1.5" />
+            <span className="hidden sm:inline">Report an issue</span>
+          </Button>
           <NotificationBell />
           {sessionLoading ? (
             <div className="flex items-center text-sm font-mono text-muted-foreground">
@@ -1218,6 +1271,77 @@ export default function Workspace() {
                 className="px-4 py-2 text-sm rounded-lg bg-red-600 hover:bg-red-700 text-white font-medium transition-colors"
               >
                 Reset
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Report an issue modal ────────────────────────────────────────── */}
+      {issueModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-md mx-4 p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="shrink-0 rounded-full bg-amber-500/15 p-2">
+                <Flag className="w-5 h-5 text-amber-400" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-semibold text-base">Report an issue</h2>
+                <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                  Lab: <span className="font-mono text-foreground/80">{lab.id}</span>
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <label className="block space-y-1.5">
+                <span className="text-xs font-semibold text-muted-foreground">Issue type</span>
+                <select
+                  value={issueType}
+                  onChange={(e) => setIssueType(e.target.value as typeof issueType)}
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                >
+                  <option value="broken_step">Broken step or command</option>
+                  <option value="confusing_hint">Confusing instruction or hint</option>
+                  <option value="verification_bug">Verification check bug</option>
+                  <option value="environment">Sandbox environment problem</option>
+                  <option value="other">Other</option>
+                </select>
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-xs font-semibold text-muted-foreground">What happened?</span>
+                <textarea
+                  rows={4}
+                  maxLength={2000}
+                  value={issueDetails}
+                  onChange={(e) => setIssueDetails(e.target.value)}
+                  placeholder="Share the step, command output, or hint that seemed wrong…"
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/40"
+                />
+                <span className="block text-[11px] text-muted-foreground text-right">
+                  {issueDetails.trim().length}/2000
+                </span>
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setIssueModalOpen(false)}
+                disabled={issueSubmitting}
+                className="px-4 py-2 text-sm rounded-lg border border-border hover:bg-muted/50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={submitIssueReport}
+                disabled={issueSubmitting || issueDetails.trim().length < 10}
+                className="px-4 py-2 text-sm rounded-lg bg-primary text-primary-foreground font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity inline-flex items-center gap-1.5"
+              >
+                {issueSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                Submit report
               </button>
             </div>
           </div>

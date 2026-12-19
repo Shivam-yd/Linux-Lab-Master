@@ -65,6 +65,11 @@ export default defineConfig({
         changeOrigin: true,
         ws: true,
       },
+      '/sitemap.xml': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+        rewrite: () => '/api/sitemap.xml',
+      },
     },
   },
   preview: {

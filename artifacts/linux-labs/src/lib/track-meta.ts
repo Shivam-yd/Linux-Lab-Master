@@ -66,23 +66,21 @@ export const TRACK_META: Record<string, TrackMeta> = {
   },
   kubernetes: {
     label: "Kubernetes",
-    description: "Coming soon — orchestrate containers with pods, services, deployments, and Helm.",
+    description: "Orchestrate containers with pods, deployments, scaling, services, and cluster troubleshooting.",
     icon: KubernetesLogo,
     accentClass: "text-blue-400",
     accentHex: "#60a5fa",
     bgClass: "bg-blue-400/10",
     gradient: "from-blue-500/20 to-indigo-500/10",
-    comingSoon: true,
   },
   ansible: {
     label: "Ansible",
-    description: "Coming soon — automate configuration, provisioning, and deployment at scale.",
+    description: "Automate configuration with inventories, ad-hoc commands, playbooks, templates, and handlers.",
     icon: AnsibleLogo,
     accentClass: "text-red-500",
     accentHex: "#EE0000",
     bgClass: "bg-red-500/10",
     gradient: "from-red-600/20 to-red-400/10",
-    comingSoon: true,
   },
 }
 

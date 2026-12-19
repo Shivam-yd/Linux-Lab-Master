@@ -1,7 +1,9 @@
 import { Router, type IRouter } from "express";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { labProgressTable, labRatingsTable } from "@workspace/db/schema";
+import { fromNodeHeaders } from "better-auth/node";
+import { labProgressTable, labRatingsTable, labIssueReportsTable } from "@workspace/db/schema";
+import { auth } from "../lib/auth";
 import {
   ListLabsResponse,
   GetLabParams,
@@ -172,6 +174,45 @@ router.get("/labs/:labId/rating", async (req, res): Promise<void> => {
   for (const r of rows) counts[r.rating as keyof typeof counts]++;
   const mine = rows.find(r => r.studentId === req.studentId)?.rating ?? null;
   res.json({ counts, mine });
+});
+
+const ISSUE_TYPES = ["broken_step", "confusing_hint", "verification_bug", "environment", "other"] as const;
+
+/** POST /labs/:labId/issues — student reports an issue inside a lab workspace */
+router.post("/labs/:labId/issues", async (req, res): Promise<void> => {
+  const lab = await getLabByIdAsync(req.params.labId);
+  if (!lab) {
+    res.status(404).json({ error: "Lab not found" });
+    return;
+  }
+  const issueType = typeof req.body?.issueType === "string" ? req.body.issueType.trim() : "";
+  const details = typeof req.body?.details === "string" ? req.body.details.trim() : "";
+  if (!ISSUE_TYPES.includes(issueType as (typeof ISSUE_TYPES)[number])) {
+    res.status(400).json({ error: "Invalid issue type" });
+    return;
+  }
+  if (details.length < 10 || details.length > 2000) {
+    res.status(400).json({ error: "Please provide between 10 and 2000 characters of details" });
+    return;
+  }
+  const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) }).catch(() => null);
+  const [created] = await db
+    .insert(labIssueReportsTable)
+    .values({
+      labId: lab.id,
+      studentId: req.studentId,
+      reporterEmail: session?.user?.email ?? null,
+      issueType,
+      details,
+    })
+    .returning({
+      id: labIssueReportsTable.id,
+      labId: labIssueReportsTable.labId,
+      issueType: labIssueReportsTable.issueType,
+      status: labIssueReportsTable.status,
+      createdAt: labIssueReportsTable.createdAt,
+    });
+  res.status(201).json(created);
 });
 
 export default router;

@@ -41,6 +41,7 @@ import CheckoutPage from '@/pages/checkout';
 import PrivacyPage from '@/pages/privacy';
 import MyCertificatesPage from '@/pages/my-certificates';
 import LeaderboardPage from '@/pages/leaderboard';
+import TrackPage from '@/pages/track';
 
 const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -65,6 +66,7 @@ function App() {
           <TooltipProvider>
             <Switch>
               <Route path="/" component={Home} />
+              <Route path="/tracks/:track" component={TrackPage} />
               <Route path="/dashboard" component={Catalog} />
               <Route path="/labs/:labId" component={Workspace} />
               <Route path="/about" component={About} />

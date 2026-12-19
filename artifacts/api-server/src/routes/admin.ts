@@ -20,7 +20,7 @@ import { docker, stopSession } from "../lib/docker/manager";
 import { logger } from "../lib/logger";
 import { recordAdminAudit } from "../lib/operations";
 import { getBackupStatus, runBackupNow, verifyCurrentBackup } from "../lib/backup-manager";
-import { cleanupRunsTable, errorEventsTable, adminAuditLogTable } from "@workspace/db/schema";
+import { cleanupRunsTable, errorEventsTable, adminAuditLogTable, labIssueReportsTable } from "@workspace/db/schema";
 
 // Comma-separated list of admin emails set via the ADMIN_EMAILS env var.
 // e.g. ADMIN_EMAILS=alice@example.com,bob@example.com
@@ -190,9 +190,70 @@ router.get("/summary", async (_req, res): Promise<void> => {
     SELECT
       (SELECT COUNT(*) FROM lab_sessions WHERE status NOT IN ('stopped', 'error')) AS active_sessions,
       (SELECT COUNT(*) FROM registration_requests WHERE status = 'pending') AS pending_requests,
-      (SELECT COUNT(*) FROM registration_invites WHERE used_at IS NULL AND (expires_at IS NULL OR expires_at > NOW())) AS open_invites
+      (SELECT COUNT(*) FROM registration_invites WHERE used_at IS NULL AND (expires_at IS NULL OR expires_at > NOW())) AS open_invites,
+      (SELECT COUNT(*) FROM lab_issue_reports WHERE status = 'open') AS open_issues
   `);
   res.json(result.rows[0]);
+});
+
+/** GET /admin/issues — list student-submitted lab issue reports with status counts */
+router.get("/issues", async (req, res): Promise<void> => {
+  const status = typeof req.query.status === "string" ? req.query.status : "all";
+  const [items, countsResult] = await Promise.all([
+    status === "open" || status === "resolved"
+      ? db
+          .select()
+          .from(labIssueReportsTable)
+          .where(eq(labIssueReportsTable.status, status))
+          .orderBy(sql`${labIssueReportsTable.createdAt} DESC`)
+          .limit(200)
+      : db
+          .select()
+          .from(labIssueReportsTable)
+          .orderBy(sql`${labIssueReportsTable.createdAt} DESC`)
+          .limit(200),
+    db.execute(sql`
+      SELECT
+        COUNT(*) FILTER (WHERE status = 'open')::int AS open,
+        COUNT(*) FILTER (WHERE status = 'resolved')::int AS resolved,
+        COUNT(*)::int AS total
+      FROM lab_issue_reports
+    `),
+  ]);
+  const counts = (countsResult.rows[0] as { open: number; resolved: number; total: number } | undefined) ?? {
+    open: 0,
+    resolved: 0,
+    total: 0,
+  };
+  res.json({ items, counts });
+});
+
+/** PATCH /admin/issues/:id — mark a reported lab issue resolved or reopen it */
+router.patch("/issues/:id", async (req, res): Promise<void> => {
+  const id = Number.parseInt(req.params.id, 10);
+  if (!Number.isFinite(id)) {
+    res.status(400).json({ error: "Invalid issue id" });
+    return;
+  }
+  const status = req.body?.status;
+  if (status !== "open" && status !== "resolved") {
+    res.status(400).json({ error: "Status must be 'open' or 'resolved'" });
+    return;
+  }
+  const [updated] = await db
+    .update(labIssueReportsTable)
+    .set({
+      status,
+      resolvedBy: status === "resolved" ? (req.adminEmail ?? null) : null,
+      resolvedAt: status === "resolved" ? new Date() : null,
+    })
+    .where(eq(labIssueReportsTable.id, id))
+    .returning();
+  if (!updated) {
+    res.status(404).json({ error: "Issue report not found" });
+    return;
+  }
+  res.json(updated);
 });
 
 /**
