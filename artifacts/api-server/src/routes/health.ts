@@ -19,7 +19,7 @@ function getAvailableMemoryBytes(): number {
   return os.freemem();
 }
 
-function getHostResources(): {
+export function getHostResources(): {
   status: "ok" | "warning";
   memoryUsedPct: number;
   diskUsedPct: number | null;

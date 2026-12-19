@@ -10,7 +10,7 @@ import {
   CheckCircle2, Circle, ShieldAlert, Activity, XCircle, Loader2, RotateCcw,
   KeyRound, Trash2, UserX, X, TrendingUp, Target,
   Lock, Unlock, UserPlus, MailPlus, UserCheck, Search, ClipboardList,
-  Eye, EyeOff, Beaker, CreditCard, ExternalLink, ShieldCheck, Server, Database, Bug, History, Flag,
+  Eye, EyeOff, Beaker, CreditCard, ExternalLink, ShieldCheck, Server, Database, Bug, History, Flag, Download, RefreshCw, Cpu, HardDrive,
 } from "lucide-react"
 import { AccountDropdown } from "@/components/account-dropdown"
 import { ThemeToggle } from "@/components/theme-toggle"
@@ -22,30 +22,65 @@ import { TRACK_META, DEFAULT_TRACK_META } from "@/lib/track-meta"
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "")
 
-type Tab = "leaderboard" | "cohort" | "sessions" | "password-resets" | "registration" | "certificates" | "labs" | "issues" | "operations"
+type Tab = "learners" | "access" | "certificates" | "labs" | "sessions" | "operations"
+type AccessSubTab = "registration" | "resets"
+type LabsSubTab = "catalog" | "insights" | "issues"
 
-const ADMIN_NAV: { id: Tab; label: string; icon: typeof Trophy }[] = [
-  { id: "leaderboard", label: "Leaderboard", icon: Trophy },
-  { id: "cohort", label: "Lab Insights", icon: BarChart3 },
-  { id: "sessions", label: "Sessions", icon: Activity },
-  { id: "password-resets", label: "Password Resets", icon: KeyRound },
-  { id: "registration", label: "Registration", icon: Lock },
-  { id: "certificates", label: "Certificates", icon: Award },
-  { id: "labs", label: "Labs", icon: Beaker },
-  { id: "issues", label: "Lab Issues", icon: Flag },
-  { id: "operations", label: "Operations", icon: ShieldCheck },
+const ADMIN_NAV_GROUPS: { group: string; items: { id: Tab; label: string; icon: typeof Trophy }[] }[] = [
+  {
+    group: "People",
+    items: [
+      { id: "learners", label: "Learners", icon: Users },
+      { id: "access", label: "Access & Resets", icon: Lock },
+      { id: "certificates", label: "Certificates", icon: Award },
+    ],
+  },
+  {
+    group: "Curriculum",
+    items: [
+      { id: "labs", label: "Labs", icon: Beaker },
+    ],
+  },
+  {
+    group: "Infrastructure",
+    items: [
+      { id: "sessions", label: "Live Sessions", icon: Activity },
+      { id: "operations", label: "Operations", icon: ShieldCheck },
+    ],
+  },
 ]
 
+const ADMIN_NAV = ADMIN_NAV_GROUPS.flatMap((g) => g.items)
+
 const ADMIN_SECTION_DESCRIPTIONS: Record<Tab, string> = {
-  leaderboard: "Review learner progress, completion rates, and individual activity.",
-  cohort: "See which labs are helping learners succeed and where learners get stuck.",
+  learners: "Review learner progress, plan access, completion rates, and activity.",
+  access: "Control registration mode, invitations, access requests, and password resets.",
+  certificates: "Manage issued certificates, public visibility, and CSV exports.",
+  labs: "Manage lab visibility, pass-rate insights, and student-reported issues.",
   sessions: "Monitor active lab containers and safely stop stale sessions.",
-  "password-resets": "Review and approve learner password reset requests.",
-  registration: "Control account access, invitations, and registration requests.",
-  certificates: "Manage issued certificates and public learner visibility.",
-  labs: "Control which labs are visible to learners.",
-  issues: "Triage and resolve broken steps, hints, or environment issues reported by learners.",
-  operations: "Monitor platform health, backups, and administrative activity.",
+  operations: "Monitor host resources, GitHub lab sync, backups, and audit telemetry.",
+}
+
+function downloadCsv(filename: string, headers: string[], rows: (string | number | boolean | null | undefined)[][]) {
+  const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`
+  const csv = [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n")
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+function resolveInitialNav(hash: string): { tab: Tab; accessSub: AccessSubTab; labsSub: LabsSubTab } {
+  if (hash === "password-resets") return { tab: "access", accessSub: "resets", labsSub: "catalog" }
+  if (hash === "registration") return { tab: "access", accessSub: "registration", labsSub: "catalog" }
+  if (hash === "cohort") return { tab: "labs", accessSub: "registration", labsSub: "insights" }
+  if (hash === "issues") return { tab: "labs", accessSub: "registration", labsSub: "issues" }
+  if (hash === "leaderboard") return { tab: "learners", accessSub: "registration", labsSub: "catalog" }
+  if (ADMIN_NAV.some((n) => n.id === hash)) return { tab: hash as Tab, accessSub: "registration", labsSub: "catalog" }
+  return { tab: "learners", accessSub: "registration", labsSub: "catalog" }
 }
 
 function AdminLoadingState({ label }: { label: string }) {
@@ -125,6 +160,7 @@ type StudentRow = {
   name: string | null
   email: string | null
   banned: boolean
+  plan?: string
   passed: number
   attempted: number
   last_active: string | null
@@ -200,20 +236,24 @@ export default function AdminPage() {
   const { data: labs } = useListLabs({
     query: { queryKey: ["/api/labs"], enabled: canLoadAdminData },
   })
-  const TABS: Tab[] = ADMIN_NAV.map(({ id }) => id)
-  const hashTab = window.location.hash.replace("#", "") as Tab
-  const [tab, setTab] = useState<Tab>(TABS.includes(hashTab) ? hashTab : "leaderboard")
+  const initialNav = resolveInitialNav(window.location.hash.replace("#", ""))
+  const [tab, setTab] = useState<Tab>(initialNav.tab)
+  const [accessSubTab, setAccessSubTab] = useState<AccessSubTab>(initialNav.accessSub)
+  const [labsSubTab, setLabsSubTab] = useState<LabsSubTab>(initialNav.labsSub)
+  const [learnerFilter, setLearnerFilter] = useState<"all" | "devops-pro" | "linux-starter" | "suspended">("all")
   const setTabAndHash = (t: Tab) => { setTab(t); window.location.hash = t }
   // Sync tab when browser back/forward changes the hash
   useMeta("Admin — DevLabMaster", undefined, { indexable: false })
   useEffect(() => {
     const onPop = () => {
-      const h = window.location.hash.replace("#", "") as Tab
-      if (TABS.includes(h)) setTab(h)
+      const next = resolveInitialNav(window.location.hash.replace("#", ""))
+      setTab(next.tab)
+      setAccessSubTab(next.accessSub)
+      setLabsSubTab(next.labsSub)
     }
     window.addEventListener("popstate", onPop)
     return () => window.removeEventListener("popstate", onPop)
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [])
   const scrollRef = useRef<HTMLDivElement>(null)
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {
@@ -266,7 +306,7 @@ export default function AdminPage() {
     queryKey: ["admin", "lab-insights"],
     queryFn: () => fetchAdmin("/api/admin/lab-insights"),
     retry: false,
-    enabled: canLoadAdminData && tab === "cohort",
+    enabled: canLoadAdminData && tab === "labs" && labsSubTab === "insights",
   })
 
   const queryClient = useQueryClient()
@@ -283,8 +323,8 @@ export default function AdminPage() {
     queryKey: ["admin", "password-resets"],
     queryFn: () => fetchAdmin("/api/admin/password-reset-requests"),
     retry: false,
-    enabled: canLoadAdminData && tab === "password-resets",
-    refetchInterval: canLoadAdminData && tab === "password-resets" ? 15_000 : false,
+    enabled: canLoadAdminData && tab === "access" && accessSubTab === "resets",
+    refetchInterval: canLoadAdminData && tab === "access" && accessSubTab === "resets" ? 15_000 : false,
   })
 
   type RegSettings = { id: number; mode: string }
@@ -295,22 +335,22 @@ export default function AdminPage() {
     queryKey: ["admin", "registration"],
     queryFn: () => fetchAdmin("/api/admin/registration"),
     retry: false,
-    enabled: canLoadAdminData && tab === "registration",
+    enabled: canLoadAdminData && tab === "access" && accessSubTab === "registration",
   })
 
   const regInvites = useQuery<RegInvite[]>({
     queryKey: ["admin", "registration", "invites"],
     queryFn: () => fetchAdmin("/api/admin/registration/invites"),
     retry: false,
-    enabled: canLoadAdminData && tab === "registration",
+    enabled: canLoadAdminData && tab === "access" && accessSubTab === "registration",
   })
 
   const regRequests = useQuery<RegRequest[]>({
     queryKey: ["admin", "registration", "requests"],
     queryFn: () => fetchAdmin("/api/admin/registration/requests"),
     retry: false,
-    enabled: canLoadAdminData && tab === "registration",
-    refetchInterval: canLoadAdminData && tab === "registration" ? 20_000 : false,
+    enabled: canLoadAdminData && tab === "access" && accessSubTab === "registration",
+    refetchInterval: canLoadAdminData && tab === "access" && accessSubTab === "registration" ? 20_000 : false,
   })
 
   type AuditEvent = { event: string; email: string; name: string | null; at: string }
@@ -318,7 +358,7 @@ export default function AdminPage() {
     queryKey: ["admin", "registration", "audit"],
     queryFn: () => fetchAdmin("/api/admin/registration/audit"),
     retry: false,
-    enabled: canLoadAdminData && tab === "registration",
+    enabled: canLoadAdminData && tab === "access" && accessSubTab === "registration",
   })
 
   type AdminLabRow = { id: string; title: string; track: string; level: number | null; order: number; isRemote: boolean; active: boolean }
@@ -326,7 +366,7 @@ export default function AdminPage() {
     queryKey: ["admin", "labs"],
     queryFn: () => fetchAdmin("/api/admin/labs"),
     retry: false,
-    enabled: canLoadAdminData && tab === "labs",
+    enabled: canLoadAdminData && tab === "labs" && labsSubTab === "catalog",
   })
 
   type OperationsOverview = {
@@ -361,6 +401,23 @@ export default function AdminPage() {
         checksumPresent: boolean
       } | null
       message: string
+    }
+    resources?: {
+      status: "ok" | "warning"
+      memoryUsedPct: number
+      diskUsedPct: number | null
+    }
+    sync?: {
+      totalRemote: number
+      lastSync: {
+        status: string
+        labsAdded: number
+        labsUpdated: number
+        totalRemote: number
+        errorMessage: string | null
+        triggeredBy: string
+        syncedAt: string
+      } | null
     }
   }
   type AuditLogRow = {
@@ -427,6 +484,24 @@ export default function AdminPage() {
     onSettled: () => { verifyBackupLock.current = false },
   })
 
+  const syncLabsNow = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/labs/sync", { method: "POST", credentials: "include" })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(body.errorMessage ?? body.error ?? "Lab sync failed")
+      return body as { labsAdded?: number; labsUpdated?: number; totalRemote?: number }
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "operations", "overview"] })
+      queryClient.invalidateQueries({ queryKey: ["admin", "labs"] })
+      toast({
+        title: "Lab sync complete",
+        description: `${data.totalRemote ?? 0} remote labs (${data.labsAdded ?? 0} added, ${data.labsUpdated ?? 0} updated).`,
+      })
+    },
+    onError: (err: Error) => toast({ title: "Lab sync failed", description: err.message, variant: "destructive" }),
+  })
+
   type CertRow = {
     certId: string
     studentId: string | null
@@ -462,7 +537,7 @@ export default function AdminPage() {
     refetchInterval: canLoadAdminData && tab === "certificates" ? 30_000 : false,
   })
 
-  type SummaryStats = { active_sessions: string; pending_requests: string; open_invites: string; open_issues?: string }
+  type SummaryStats = { active_sessions: string; pending_requests: string; pending_resets?: string; open_invites: string; open_issues?: string }
   const summary = useQuery<SummaryStats>({
     queryKey: ["admin", "summary"],
     queryFn: () => fetchAdmin("/api/admin/summary"),
@@ -491,8 +566,8 @@ export default function AdminPage() {
     queryKey: ["admin", "issues", issueStatusFilter],
     queryFn: () => fetchAdmin(`/api/admin/issues?status=${issueStatusFilter}`),
     retry: false,
-    enabled: canLoadAdminData && tab === "issues",
-    refetchInterval: canLoadAdminData && tab === "issues" ? 30_000 : false,
+    enabled: canLoadAdminData && tab === "labs" && labsSubTab === "issues",
+    refetchInterval: canLoadAdminData && tab === "labs" && labsSubTab === "issues" ? 30_000 : false,
   })
   const updateIssueStatus = useMutation({
     mutationFn: async ({ id, status }: { id: number; status: "open" | "resolved" }) => {
@@ -987,38 +1062,45 @@ export default function AdminPage() {
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary/80">Admin workspace</p>
           </div>
 
-          <nav aria-label="Admin sections" className="flex-1 overflow-y-auto p-3 space-y-1">
-            {ADMIN_NAV.map(({ id, label, icon: Icon }) => {
-              const pendingCount =
-                id === "registration"
-                  ? Number(summary.data?.pending_requests ?? 0)
-                  : id === "issues"
-                    ? Number(summary.data?.open_issues ?? 0)
-                    : 0
-              const active = tab === id
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setTabAndHash(id)}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-left transition-all duration-150",
-                    active
-                      ? "bg-primary/10 border border-primary/25 text-primary shadow-[0_0_18px_rgba(45,212,191,0.07)]"
-                      : "border border-transparent text-muted-foreground hover:text-foreground hover:bg-primary/5",
-                  )}
-                >
-                  <Icon className={cn("w-4 h-4 shrink-0", active ? "text-primary" : "text-muted-foreground/80")} />
-                  <span className="flex-1">{label}</span>
-                  {pendingCount > 0 && (
-                    <span className="min-w-[19px] h-[19px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center leading-none">
-                      {pendingCount}
-                    </span>
-                  )}
-                </button>
-              )
-            })}
+          <nav aria-label="Admin sections" className="flex-1 overflow-y-auto p-3 space-y-5">
+            {ADMIN_NAV_GROUPS.map(({ group, items }) => (
+              <div key={group} className="space-y-1">
+                <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground/60">
+                  {group}
+                </p>
+                {items.map(({ id, label, icon: Icon }) => {
+                  const pendingCount =
+                    id === "access"
+                      ? Number(summary.data?.pending_requests ?? 0) + Number(summary.data?.pending_resets ?? 0)
+                      : id === "labs"
+                        ? Number(summary.data?.open_issues ?? 0)
+                        : 0
+                  const active = tab === id
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setTabAndHash(id)}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-left transition-all duration-150",
+                        active
+                          ? "bg-primary/10 border border-primary/25 text-primary shadow-[0_0_18px_rgba(45,212,191,0.07)]"
+                          : "border border-transparent text-muted-foreground hover:text-foreground hover:bg-primary/5",
+                      )}
+                    >
+                      <Icon className={cn("w-4 h-4 shrink-0", active ? "text-primary" : "text-muted-foreground/80")} />
+                      <span className="flex-1">{label}</span>
+                      {pendingCount > 0 && (
+                        <span className="min-w-[19px] h-[19px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center leading-none">
+                          {pendingCount}
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
           </nav>
 
           <div className="p-4 border-t border-border/40">
@@ -1040,9 +1122,9 @@ export default function AdminPage() {
             <nav aria-label="Admin sections" className="md:hidden flex gap-1 p-1 rounded-xl bg-muted/30 border border-border/50 w-full overflow-x-auto">
               {ADMIN_NAV.map(({ id, label, icon: Icon }) => {
                 const pendingCount =
-                  id === "registration"
-                    ? Number(summary.data?.pending_requests ?? 0)
-                    : id === "issues"
+                  id === "access"
+                    ? Number(summary.data?.pending_requests ?? 0) + Number(summary.data?.pending_resets ?? 0)
+                    : id === "labs"
                       ? Number(summary.data?.open_issues ?? 0)
                       : 0
                 return (
@@ -1082,69 +1164,124 @@ export default function AdminPage() {
               </div>
             </div>
 
-            {/* Summary cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              {[
-                { label: "Active Today",     value: activeToday,                                        sub: "in the last 24 hours",  icon: TrendingUp, color: "text-amber-400",  bg: "bg-amber-400/10",  border: "border-amber-400/20",  loading: leaderboard.isLoading },
-                { label: "Active Sessions",  value: Number(summary.data?.active_sessions  ?? 0),        sub: "live lab containers",   icon: Activity,   color: "text-green-400",  bg: "bg-green-400/10",  border: "border-green-400/20",  loading: summary.isLoading },
-                { label: "Pending Requests", value: Number(summary.data?.pending_requests ?? 0),        sub: "awaiting review",       icon: UserPlus,   color: "text-violet-400", bg: "bg-violet-400/10", border: "border-violet-400/20", loading: summary.isLoading },
-                { label: "Open Invites",     value: Number(summary.data?.open_invites     ?? 0),        sub: "unused & not expired",  icon: MailPlus,   color: "text-cyan-400",   bg: "bg-cyan-400/10",   border: "border-cyan-400/20",   loading: summary.isLoading },
-              ].map(({ label, value, sub, icon: Icon, color, bg, border, loading }) => (
-                <div key={label} className="rounded-2xl border border-border/60 bg-card p-5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{label}</p>
-                    <div className={cn("w-8 h-8 rounded-xl flex items-center justify-center border", bg, border)}>
-                      <Icon className={cn("w-4 h-4", color)} />
+            {/* Summary cards — shown on Learners overview, clickable to jump directly to action tabs */}
+            {tab === "learners" && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                {[
+                  { label: "Active Today",    value: activeToday,                                                                                sub: "in the last 24 hours",   icon: TrendingUp, color: "text-amber-400",  bg: "bg-amber-400/10",  border: "border-amber-400/20",  loading: leaderboard.isLoading, onClick: undefined },
+                  { label: "Active Sessions", value: Number(summary.data?.active_sessions ?? 0),                                                 sub: "live lab containers",    icon: Activity,   color: "text-green-400",  bg: "bg-green-400/10",  border: "border-green-400/20",  loading: summary.isLoading,     onClick: () => setTabAndHash("sessions") },
+                  { label: "Pending Access",  value: Number(summary.data?.pending_requests ?? 0) + Number(summary.data?.pending_resets ?? 0),    sub: "requests & pw resets",   icon: UserPlus,   color: "text-violet-400", bg: "bg-violet-400/10", border: "border-violet-400/20", loading: summary.isLoading,     onClick: () => setTabAndHash("access") },
+                  { label: "Open Lab Issues", value: Number(summary.data?.open_issues ?? 0),                                                     sub: "learner reports",        icon: Flag,       color: "text-rose-400",   bg: "bg-rose-400/10",   border: "border-rose-400/20",   loading: summary.isLoading,     onClick: () => { setLabsSubTab("issues"); setTabAndHash("labs") } },
+                ].map(({ label, value, sub, icon: Icon, color, bg, border, loading, onClick }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={onClick}
+                    className={cn(
+                      "rounded-2xl border border-border/60 bg-card p-5 space-y-3 text-left transition-colors",
+                      onClick ? "hover:border-primary/40 cursor-pointer" : "cursor-default",
+                    )}
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{label}</p>
+                      <div className={cn("w-8 h-8 rounded-xl flex items-center justify-center border", bg, border)}>
+                        <Icon className={cn("w-4 h-4", color)} />
+                      </div>
                     </div>
-                  </div>
-                  <div>
-                    <p className={cn("text-3xl font-black font-mono leading-none", loading ? "text-muted-foreground/30" : "text-foreground")}>
-                      {loading ? "—" : value}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-1">{sub}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+                    <div>
+                      <p className={cn("text-3xl font-black font-mono leading-none", loading ? "text-muted-foreground/30" : "text-foreground")}>
+                        {loading ? "—" : value}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-1">{sub}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
 
-            {/* ── Leaderboard ── */}
-            {tab === "leaderboard" && (
+            {/* ── Learners ── */}
+            {tab === "learners" && (
               <div className="space-y-3">
-                {leaderboard.isLoading && <AdminLoadingState label="students" />}
+                {leaderboard.isLoading && <AdminLoadingState label="learners" />}
                 {leaderboard.error && (
-                  <AdminErrorState message="Students could not be loaded." onRetry={() => leaderboard.refetch()} />
+                  <AdminErrorState message="Learners could not be loaded." onRetry={() => leaderboard.refetch()} />
                 )}
                 {!leaderboard.isLoading && students.length === 0 && (
-                  <AdminEmptyState icon={Users} title="No students yet." description="Learners will appear here after they create an account." />
+                  <AdminEmptyState icon={Users} title="No learners yet." description="Learners will appear here after they create an account." />
                 )}
                 {students.length > 0 && (() => {
                   const q = leaderboardSearch.trim().toLowerCase()
-                  const filtered = q
-                    ? students.filter(s =>
-                        (s.name ?? "").toLowerCase().includes(q) ||
-                        (s.email ?? "").toLowerCase().includes(q)
-                      )
-                    : students
+                  const filtered = students.filter((s) => {
+                    if (learnerFilter === "suspended" && !s.banned) return false
+                    if (learnerFilter === "devops-pro" && s.plan !== "devops-pro") return false
+                    if (learnerFilter === "linux-starter" && s.plan === "devops-pro") return false
+                    if (!q) return true
+                    return (s.name ?? "").toLowerCase().includes(q) || (s.email ?? "").toLowerCase().includes(q)
+                  })
                   return (
                     <>
-                      {/* Search bar */}
-                      <div className="relative">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground/60" />
-                        <input
-                          type="text"
-                          placeholder="Search by name or email…"
-                          value={leaderboardSearch}
-                          onChange={e => setLeaderboardSearch(e.target.value)}
-                          className="w-full pl-8 pr-3 py-2 bg-card border border-border/60 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 placeholder:text-muted-foreground/40"
-                        />
-                        {leaderboardSearch && (
-                          <button
-                            onClick={() => setLeaderboardSearch("")}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/60 hover:text-foreground"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        )}
+                      {/* Search, filter pills, and CSV export */}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="relative flex-1 min-w-[200px]">
+                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground/60" />
+                          <input
+                            type="text"
+                            placeholder="Search by name or email…"
+                            value={leaderboardSearch}
+                            onChange={e => setLeaderboardSearch(e.target.value)}
+                            className="w-full pl-8 pr-8 py-2 bg-card border border-border/60 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 placeholder:text-muted-foreground/40"
+                          />
+                          {leaderboardSearch && (
+                            <button
+                              onClick={() => setLeaderboardSearch("")}
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/60 hover:text-foreground"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1 rounded-lg border border-border/60 bg-card/50 p-1">
+                          {([
+                            ["all", "All"],
+                            ["devops-pro", "Pro"],
+                            ["linux-starter", "Starter"],
+                            ["suspended", "Suspended"],
+                          ] as const).map(([key, label]) => (
+                            <button
+                              key={key}
+                              type="button"
+                              onClick={() => setLearnerFilter(key)}
+                              className={cn(
+                                "px-2.5 py-1 rounded-md text-xs font-semibold transition-colors",
+                                learnerFilter === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                              )}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            downloadCsv(
+                              `devlabmaster-learners-${new Date().toISOString().slice(0, 10)}.csv`,
+                              ["Name", "Email", "Plan", "Status", "Passed Labs", "Attempted Labs", "Time Seconds", "Last Active"],
+                              filtered.map((s) => [
+                                s.name ?? "",
+                                s.email ?? "",
+                                s.plan ?? "linux-starter",
+                                s.banned ? "suspended" : "active",
+                                s.passed,
+                                s.attempted,
+                                s.total_time_seconds,
+                                s.last_active ?? "",
+                              ]),
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border/60 bg-card text-xs font-semibold text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors"
+                        >
+                          <Download className="w-3.5 h-3.5" /> Export CSV
+                        </button>
                       </div>
 
                       {/* Column headers */}
@@ -1240,8 +1377,36 @@ export default function AdminPage() {
               </div>
             )}
 
-            {/* ── Lab Insights (stats + ratings) ── */}
-            {tab === "cohort" && (
+            {/* ── Labs sub-navigation (Catalog · Insights · Issues) ── */}
+            {tab === "labs" && (
+              <div className="flex items-center gap-1.5 rounded-xl border border-border/60 bg-card/50 p-1 w-fit">
+                {([
+                  ["catalog", "Catalog", 0],
+                  ["insights", "Insights", 0],
+                  ["issues", "Issues", Number(summary.data?.open_issues ?? 0)],
+                ] as const).map(([key, label, badge]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setLabsSubTab(key)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors",
+                      labsSubTab === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {label}
+                    {badge > 0 && (
+                      <span className={cn("px-1.5 py-0.2 rounded-full text-[10px] font-bold", labsSubTab === key ? "bg-primary-foreground/20 text-primary-foreground" : "bg-amber-500 text-white")}>
+                        {badge}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* ── Lab Insights (under Labs) ── */}
+            {tab === "labs" && labsSubTab === "insights" && (
               <div className="space-y-8">
                 {cohort.isLoading && (
                   <AdminLoadingState label="lab insights" />
@@ -1426,8 +1591,35 @@ export default function AdminPage() {
               </div>
             )}
 
-            {/* ── Password Resets ── */}
-            {tab === "password-resets" && (
+            {/* ── Access & Resets sub-navigation ── */}
+            {tab === "access" && (
+              <div className="flex items-center gap-1.5 rounded-xl border border-border/60 bg-card/50 p-1 w-fit">
+                {([
+                  ["registration", "Registration & Invites", Number(summary.data?.pending_requests ?? 0)],
+                  ["resets", "Password Resets", Number(summary.data?.pending_resets ?? 0)],
+                ] as const).map(([key, label, badge]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setAccessSubTab(key)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors",
+                      accessSubTab === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {label}
+                    {badge > 0 && (
+                      <span className={cn("px-1.5 py-0.2 rounded-full text-[10px] font-bold", accessSubTab === key ? "bg-primary-foreground/20 text-primary-foreground" : "bg-amber-500 text-white")}>
+                        {badge}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* ── Password Resets (under Access) ── */}
+            {tab === "access" && accessSubTab === "resets" && (
               <div className="space-y-2">
                 {pwResets.isLoading && <AdminLoadingState label="password reset requests" />}
                 {pwResets.error && <AdminErrorState message="Password reset requests could not be loaded." onRetry={() => pwResets.refetch()} />}
@@ -1482,8 +1674,8 @@ export default function AdminPage() {
               </div>
             )}
 
-            {/* ── Registration ── */}
-            {tab === "registration" && (
+            {/* ── Registration (under Access) ── */}
+            {tab === "access" && accessSubTab === "registration" && (
               <div className="space-y-6 max-w-4xl">
 
                 {/* ── Mode selector ── */}
@@ -1836,14 +2028,38 @@ export default function AdminPage() {
                     <p className="text-sm font-semibold">Certificate registry</p>
                     <p className="text-xs text-muted-foreground mt-0.5">Search, review, refresh, and revoke issued records.</p>
                   </div>
-                  <button
-                    disabled={syncCertificates.isPending}
-                    onClick={() => syncCertificates.mutate()}
-                    className="ml-auto flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-primary/30 text-primary hover:bg-primary/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors font-medium shrink-0"
-                  >
-                    {syncCertificates.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
-                    Sync completed
-                  </button>
+                  <div className="ml-auto flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={!certificates.data?.items?.length}
+                      onClick={() =>
+                        downloadCsv(
+                          `devlabmaster-certificates-${new Date().toISOString().slice(0, 10)}.csv`,
+                          ["Certificate ID", "Learner", "Track", "Level", "Earned At", "Expires At", "Public Name"],
+                          (certificates.data?.items ?? []).map((c) => [
+                            c.certId,
+                            c.studentName,
+                            c.track,
+                            c.level ?? "All",
+                            c.earnedAt,
+                            c.expiresAt,
+                            c.showName ? "yes" : "no",
+                          ]),
+                        )
+                      }
+                      className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-border/60 bg-card text-muted-foreground hover:text-foreground hover:border-primary/40 disabled:opacity-40 transition-colors font-medium"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Export CSV
+                    </button>
+                    <button
+                      disabled={syncCertificates.isPending}
+                      onClick={() => syncCertificates.mutate()}
+                      className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-primary/30 text-primary hover:bg-primary/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors font-medium"
+                    >
+                      {syncCertificates.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                      Sync completed
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-3 gap-3">
@@ -2044,8 +2260,8 @@ export default function AdminPage() {
               </div>
             )}
 
-            {/* ── Lab Issues ── */}
-            {tab === "issues" && (
+            {/* ── Lab Issues (under Labs) ── */}
+            {tab === "labs" && labsSubTab === "issues" && (
               <div className="space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
@@ -2198,6 +2414,68 @@ export default function AdminPage() {
                       ))}
                     </div>
 
+                    {/* Host Resources & GitHub Sync */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div className="rounded-xl border border-border/50 bg-card/60 p-4 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs font-semibold flex items-center gap-1.5">
+                            <Cpu className="w-3.5 h-3.5 text-primary" /> Host resources
+                          </p>
+                          <span className={cn(
+                            "text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full border",
+                            operations.data.resources?.status === "warning"
+                              ? "border-amber-500/30 bg-amber-500/10 text-amber-400"
+                              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
+                          )}>
+                            {operations.data.resources?.status ?? "ok"}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3 text-xs">
+                          <div className="rounded-lg bg-background/60 border border-border/40 px-3 py-2">
+                            <p className="text-muted-foreground">Memory used</p>
+                            <p className="text-lg font-mono font-bold mt-0.5">{operations.data.resources?.memoryUsedPct ?? 0}%</p>
+                          </div>
+                          <div className="rounded-lg bg-background/60 border border-border/40 px-3 py-2">
+                            <p className="text-muted-foreground flex items-center gap-1"><HardDrive className="w-3 h-3" /> Disk used</p>
+                            <p className="text-lg font-mono font-bold mt-0.5">
+                              {operations.data.resources?.diskUsedPct !== null && operations.data.resources?.diskUsedPct !== undefined
+                                ? `${operations.data.resources.diskUsedPct}%`
+                                : "—"}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-border/50 bg-card/60 p-4 flex flex-col justify-between gap-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-xs font-semibold">GitHub lab sync</p>
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                              {operations.data.sync?.totalRemote ?? 0} remote YAML labs
+                              {operations.data.sync?.lastSync?.syncedAt ? ` · synced ${relativeTime(operations.data.sync.lastSync.syncedAt)}` : ""}
+                            </p>
+                          </div>
+                          <span className={cn(
+                            "text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full border",
+                            operations.data.sync?.lastSync?.status === "error"
+                              ? "border-red-500/30 bg-red-500/10 text-red-400"
+                              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
+                          )}>
+                            {operations.data.sync?.lastSync?.status ?? "idle"}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={syncLabsNow.isPending}
+                          onClick={() => syncLabsNow.mutate()}
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-primary/30 bg-primary/10 text-xs font-semibold text-primary hover:bg-primary/15 disabled:opacity-50 transition-colors w-fit"
+                        >
+                          <RefreshCw className={cn("w-3.5 h-3.5", syncLabsNow.isPending && "animate-spin")} />
+                          {syncLabsNow.isPending ? "Syncing…" : "Sync Labs Now"}
+                        </button>
+                      </div>
+                    </div>
+
                     <div className="grid lg:grid-cols-3 gap-4">
                       <div className="rounded-xl border border-border/50 bg-card/60 p-4">
                         <div className="flex items-center gap-2 mb-3"><History className="w-4 h-4 text-primary" /><p className="text-sm font-semibold">Cleanup monitor</p></div>
@@ -2294,8 +2572,8 @@ export default function AdminPage() {
             )}
 
 
-            {/* ── Labs ── */}
-            {tab === "labs" && (
+            {/* ── Labs Catalog (under Labs) ── */}
+            {tab === "labs" && labsSubTab === "catalog" && (
               <div className="space-y-4">
                 <div className="flex items-center gap-2 flex-wrap">
                   <Beaker className="w-4 h-4 text-muted-foreground" />

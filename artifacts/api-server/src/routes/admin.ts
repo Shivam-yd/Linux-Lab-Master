@@ -20,6 +20,8 @@ import { docker, stopSession } from "../lib/docker/manager";
 import { logger } from "../lib/logger";
 import { recordAdminAudit } from "../lib/operations";
 import { getBackupStatus, runBackupNow, verifyCurrentBackup } from "../lib/backup-manager";
+import { getHostResources } from "./health";
+import { getLastSyncStatus } from "../lib/github-sync";
 import { cleanupRunsTable, errorEventsTable, adminAuditLogTable, labIssueReportsTable } from "@workspace/db/schema";
 
 // Comma-separated list of admin emails set via the ADMIN_EMAILS env var.
@@ -88,6 +90,8 @@ router.get("/operations/overview", async (_req, res): Promise<void> => {
     errors24h: Number((errors.rows[0] as { count?: number }).count ?? 0),
     adminActions24h: Number((audit.rows[0] as { count?: number }).count ?? 0),
     backups: await getBackupStatus(),
+    resources: getHostResources(),
+    sync: await getLastSyncStatus(),
   });
 });
 
@@ -190,6 +194,7 @@ router.get("/summary", async (_req, res): Promise<void> => {
     SELECT
       (SELECT COUNT(*) FROM lab_sessions WHERE status NOT IN ('stopped', 'error')) AS active_sessions,
       (SELECT COUNT(*) FROM registration_requests WHERE status = 'pending') AS pending_requests,
+      (SELECT COUNT(*) FROM password_reset_requests WHERE status = 'pending') AS pending_resets,
       (SELECT COUNT(*) FROM registration_invites WHERE used_at IS NULL AND (expires_at IS NULL OR expires_at > NOW())) AS open_invites,
       (SELECT COUNT(*) FROM lab_issue_reports WHERE status = 'open') AS open_issues
   `);
@@ -268,6 +273,11 @@ router.get("/leaderboard", async (_req, res): Promise<void> => {
       u.name,
       u.email,
       u.banned,
+      COALESCE(
+        (SELECT plan FROM plan_overrides WHERE user_id = s.id AND (expires_at IS NULL OR expires_at > NOW()) LIMIT 1),
+        (SELECT plan FROM subscriptions WHERE user_id = s.id AND status = 'active' AND (plan <> 'devops-pro' OR provider_ref IS NOT NULL OR trial_ends_at IS NULL OR trial_ends_at > NOW()) LIMIT 1),
+        'linux-starter'
+      ) AS plan,
       s.created_at,
       COUNT(lp.id) FILTER (WHERE lp.status = 'passed')::int       AS passed,
       COUNT(lp.id) FILTER (WHERE lp.status != 'not_started')::int  AS attempted,
